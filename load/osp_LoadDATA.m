@@ -91,7 +91,7 @@ for kk = 1:MRSCont.nDatasets(1)
             raw  = osp_add_nii_mrs_field(raw,MRSCont.ver.Osp);
             MRSCont.raw_uncomb{metab_ll,kk}      = raw;
 
-            if ~MRSCont.flags.hasRef && ~isempty(raw_ref)
+            if ~MRSCont.flags.hasRef && length(fieldnames(raw_ref))>1
                 % Add NIfTI-MRS information
                 raw_ref  = osp_add_nii_mrs_field(raw_ref,MRSCont.ver.Osp);
                 MRSCont.raw_ref_uncomb{metab_ll,kk}  = raw_ref;
