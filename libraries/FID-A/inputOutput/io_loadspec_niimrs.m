@@ -348,11 +348,13 @@ if allDims(1)*allDims(2)*allDims(3) == 1 % x=y=z=1
         undoPhaseCycle = 1;
     end
     if isfield(hdr_ext, 'Manufacturer') && strcmp(hdr_ext.Manufacturer,'Philips')  && undoPhaseCycle
-        if hdr_ext.WaterSuppressed && hdr_ext.EchoTime == 0.080
-            fids(:,:,:,1:2:end) = -fids(:,:,:,1:2:end);
-        end
-        if hdr_ext.WaterSuppressed && hdr_ext.EchoTime == 0.035
-            fids(:,:,2:2:end,:) = -fids(:,:,2:2:end,:);
+        if isfield(hdr_ext, 'WaterSuppressed')
+            if hdr_ext.WaterSuppressed && hdr_ext.EchoTime == 0.080
+                fids(:,:,:,1:2:end) = -fids(:,:,:,1:2:end);
+            end
+            if hdr_ext.WaterSuppressed && hdr_ext.EchoTime == 0.035
+                fids(:,:,2:2:end,:) = -fids(:,:,2:2:end,:);
+            end
         end
     end
     if isfield(hdr_ext, 'Manufacturer') && strcmp(hdr_ext.Manufacturer,'GE') && ~strcmp(hdr_ext.SequenceName,'hbcd2') && undoPhaseCycle 
