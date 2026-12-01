@@ -516,13 +516,22 @@ if strcmp(MRSCont.opts.fit.method, 'Osprey_gLCM')
     mpNames = {'metab','ref','w','mm'};
     for mm = 1:length(mpNames)
         if ~isfield(MRSCont.opts.fit, 'ModelProcedure') || ~isfield(MRSCont.opts.fit.ModelProcedure, mpNames{mm}) ...
-                || isempty(MRSCont.opts.fit.ModelProcedure.(mpNames{mm}))
+                || localIsEmptyEntry(MRSCont.opts.fit.ModelProcedure.(mpNames{mm}))
+            if isfield(MRSCont.opts.fit, 'ModelProcedure') && isfield(MRSCont.opts.fit.ModelProcedure, mpNames{mm}) ...
+                    && ~isempty(MRSCont.opts.fit.ModelProcedure.(mpNames{mm})) && ~isempty(defaultMP.(mpNames{mm}))
+                % e.g. {which('doesNotExist.json')} in a .m job. (Warnings
+                % are switched off globally above, so enable this one.)
+                ws = warning('on', 'OspreyJob:emptyModelProcedure');
+                warning('OspreyJob:emptyModelProcedure', ...
+                    'The model procedure(s) for ''%s'' resolved to empty file names; using the Osprey defaults instead.', mpNames{mm});
+                warning(ws);
+            end
             MRSCont.opts.fit.ModelProcedure.(mpNames{mm}) = defaultMP.(mpNames{mm});
         else
             % Resolve model procedures given by name only (e.g.
             % '1Step_water.json') relative to the Osprey defaults folder
             MRSCont.opts.fit.ModelProcedure.(mpNames{mm}) = ...
-                localResolveModelProcedure(MRSCont.opts.fit.ModelProcedure.(mpNames{mm}));
+                localResolveModelProcedure(MRSCont.opts.fit.ModelProcedure.(mpNames{mm}), mpNames{mm});
         end
     end
 end
@@ -951,15 +960,29 @@ end
 val = char(val);
 end
 
-function mp = localResolveModelProcedure(mp)
+function tf = localIsEmptyEntry(mp)
+% True if a model-procedure slot is unset: [], {}, '' or a cell of only ''
+tf = isempty(mp) || (iscell(mp) && all(cellfun(@(x) isempty(x), mp)));
+end
+
+function mp = localResolveModelProcedure(mp, slot)
 % Resolve model-procedure entries that are not full paths: first relative
-% to the Osprey default model procedures, then on the MATLAB path.
+% to the Osprey default model procedures, then on the MATLAB path. Entries
+% that cannot be resolved (e.g. a which() call on a non-existing file in a
+% .m job, which returns '') raise an error here instead of failing later
+% inside the fit.
 if ischar(mp) || isstring(mp)
     mp = cellstr(mp);
 end
 defaultFolder = osp_jobModelProcedureFolder();
 for ii = 1:numel(mp)
-    if ~ischar(mp{ii}) || isempty(mp{ii}) || isfile(mp{ii})
+    if ~ischar(mp{ii}) || isempty(mp{ii})
+        error('OspreyJob:missingModelProcedure', ...
+            ['Model procedure %d for ''%s'' is empty. This usually means that a which() call ' ...
+             'in the job file points to a model-procedure JSON file that does not exist ' ...
+             '(see %s for the available defaults).'], ii, slot, defaultFolder);
+    end
+    if isfile(mp{ii})
         continue
     end
     candidate = fullfile(defaultFolder, mp{ii});
@@ -967,6 +990,9 @@ for ii = 1:numel(mp)
         mp{ii} = candidate;
     elseif ~isempty(which(mp{ii}))
         mp{ii} = which(mp{ii});
+    else
+        error('OspreyJob:missingModelProcedure', ...
+            'Model procedure %d for ''%s'' not found: %s', ii, slot, mp{ii});
     end
 end
 end

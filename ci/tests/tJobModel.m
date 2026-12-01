@@ -215,5 +215,25 @@ classdef tJobModel < matlab.unittest.TestCase
             tc.verifyTrue(isfile(M.opts.fit.ModelProcedure.metab{1}));
             tc.verifyTrue(isfile(M.opts.fit.ModelProcedure.ref{1}));   % default filled in
         end
+
+        function missingModelProcedureErrorsEarly(tc)
+            % A model procedure that does not exist is reported by OspreyJob
+            % (not deep inside the fit); an all-empty slot (e.g. from
+            % which() on a missing file) falls back to the defaults.
+            job = tc.twoDatasetJob('MEGA');
+            s = jsondecode(osp_writeJobJSON(job));
+            s.ModelProcedure.metab = {s.ModelProcedure.metab{1}; 'doesNotExist_MEGA-PRESS-diff1.json'};
+            file = fullfile(tc.Tmp, 'missingMP.json');
+            fid = fopen(file, 'w'); fwrite(fid, jsonencode(s)); fclose(fid);
+            tc.verifyError(@() OspreyJob(file, 0, '11'), 'OspreyJob:missingModelProcedure');
+            diary off
+            mtxt = [osp_writeJobM(job) newline ...
+                'opts.fit.ModelProcedure.metab = {which(''doesNotExist_off.json''), which(''doesNotExist_diff1.json'')};' newline];
+            mfile = fullfile(tc.Tmp, 'missingMP.m');
+            fid = fopen(mfile, 'w'); fwrite(fid, mtxt); fclose(fid);
+            M = tc.verifyWarning(@() tc.loadJob(mfile), 'OspreyJob:emptyModelProcedure');
+            tc.verifyNumElements(M.opts.fit.ModelProcedure.metab, 2);
+            tc.verifyTrue(all(cellfun(@isfile, M.opts.fit.ModelProcedure.metab)));
+        end
     end
 end
