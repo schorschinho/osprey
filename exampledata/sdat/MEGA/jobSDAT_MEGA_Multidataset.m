@@ -151,7 +151,8 @@ opts.exportParams.path      = '';               % Replace with string for the pa
                                                 % to the save directory
 
 % Choose the fitting algorithm
-opts.fit.method             = 'Osprey';         % OPTIONS:    - 'Osprey' (default)
+opts.fit.method             = 'Osprey_gLCM';    % OPTIONS:    - 'Osprey_gLCM' (default; default model procedures are used)
+                                                %             - 'LCModel'
 
 % Select the metabolites to be included in the basis set as a cell array,
 % with entries separates by commas.

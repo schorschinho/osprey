@@ -97,9 +97,8 @@ opts.saveVendor             = 1;                % OPTIONS:    - 0 (no, default)
                                                 %             - 1 (yes)
                                                 
 % Choose the fitting algorithm
-opts.fit.method             = 'Osprey';       % OPTIONS:    - 'Osprey' (default)
-                                                %           - 'AQSES' (planned)
-                                                %           - 'TARQUIN' (planned)
+opts.fit.method             = 'Osprey_gLCM';    % OPTIONS:    - 'Osprey_gLCM' (default; default model procedures are used)
+                                                %             - 'LCModel'
 
 % Choose the fitting style for difference-edited datasets (MEGA, HERMES, HERCULES)
 % (only available for the Osprey fitting method)
