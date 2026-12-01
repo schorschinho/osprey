@@ -168,13 +168,8 @@ opts.fit.includeMetabs      = {'default'};      % OPTIONS:    - {'default'}
                                                 %             - {custom}
 
 % Choose the fitting algorithm
-opts.fit.method             = 'Osprey';         % OPTIONS:    - 'Osprey' (default)
+opts.fit.method             = 'Osprey_gLCM';    % OPTIONS:    - 'Osprey_gLCM' (default)
                                                 %           - 'LCModel'
-
-% Choose the fitting style for difference-edited datasets (MEGA, HERMES, HERCULES)
-% (only available for the Osprey fitting method)
-opts.fit.style              = 'Separate';       % OPTIONS:  - 'Concatenated' (default) - will fit DIFF and SUM simultaneously)
-                                                %           - 'Separate' - will fit DIFF and OFF separately
 
 % Determine fitting range (in ppm) for the metabolite and water spectra
 opts.fit.range              = [0.5 4];          % [ppm] Default: [0.5 4]
@@ -433,7 +428,7 @@ opts.ECC.mm                = 1;                 %             - '0' (no)
 The `opts.save` variable set determines whether **Osprey** saves the processed data in formats that can be interfaced with external analysis software.
 
   By setting `opts.saveLCM` to `1`, LCModel-readable `.RAW` files are produced.  
-  By setting `opts.saveJMRUI` to `1`, jMRUI/Tarquin-readable `.TXT` files are produced.  
+  By setting `opts.savejMRUI` to `1`, jMRUI/Tarquin-readable `.TXT` files are produced (the spelling `opts.saveJMRUI` used in older job files is accepted as well).
   By setting `opts.saveVendor` to `1`, single vendor-specific files are created, i.e. `.SDAT/.SPAR` files for Philips data, and `.RDA` files for Siemens data, regardless of the raw data format.  
   By setting `opts.saveNII` to `1`, processed spectra are produced in the NIfTI-MRS format.  
   By setting `opts.savePDF` to `1`, PDF summaries are produced for all subjects after running each module.  
@@ -521,11 +516,15 @@ opts.fit.includeMetabs      = {'default'};      % OPTIONS:    - {'default'}
 ### Specifying modelling algorithm
 ```
 
-The `opts.fit.method` variable set determines the modeling algorithm used to fit the processed spectra. The default is to use the Osprey method, as described in the [publication]((https://doi.org/10.1016/j.jneumeth.2020.108827)), but Osprey can also utilize LCModel for fitting. If `LCModel` is specified, Osprey will generate .RAW files of the processed spectra, populate minimal control files, and read the outputs back into the Matlab container.
+The `opts.fit.method` variable set determines the modeling algorithm used to fit the processed spectra. The default is `Osprey_gLCM`, the generalized linear-combination model described in [Zöllner et al., MRM 2024](https://doi.org/10.1002/mrm.30110). It is configured through model-procedure files (`opts.fit.ModelProcedure`). If no model procedures are specified, the defaults for the sequence type are used. Osprey can also use LCModel for fitting. If `LCModel` is specified, Osprey will generate .RAW files of the processed spectra, populate minimal control files, and read the outputs back into the Matlab container.
+
+```{block2, noteLegacyFit, type='rmdnote'}
+The legacy Osprey model (`opts.fit.method = 'Osprey'`) is no longer supported in Osprey 3.0. Job files that request it are rejected with an error. Please switch to `'Osprey_gLCM'` or `'LCModel'`.
+```
 
 ```octave
 % Choose the fitting algorithm
-opts.fit.method             = 'Osprey';         % OPTIONS:    - 'Osprey' (default)
+opts.fit.method             = 'Osprey_gLCM';    % OPTIONS:    - 'Osprey_gLCM' (default)
                                                 %             - 'LCModel'
 ```
 
@@ -543,17 +542,7 @@ opts.fit.controlFile    = '/storage/LCModelControlFiles/MyControl.control');
 ```
 ### Fit style
 
-The `opts.fit.style` variable set determines how difference-edited data are modeled.
-
-  By setting `opts.fit.style` to `Concatenated`, the difference and sum spectra in MEGA, HERMES and HERCULES datasets will be modeled simultaneously, i.e. with common metabolite amplitude parameters across these spectra.
-  By setting `opts.fit.style` to `Separate`, the difference and edit-OFF spectra in MEGA, HERMES and HERCULES datasets will be modeled independently. In this case, the creatine reference signal will be determined from the edit-OFF spectrum.
-
-```octave
-% Choose the fitting style for difference-edited datasets (MEGA, HERMES, HERCULES)
-% (only available for the Osprey fitting method)
-opts.fit.style              = 'Concatenated';   % OPTIONS:  - 'Concatenated' (default) - will fit DIFF and SUM simultaneously)
-                                                %           - 'Separate' - will fit DIFF and OFF separately
-```
+The `opts.fit.style` option no longer affects modeling in Osprey 3.0. Edited sub-spectra are modeled according to the model procedures (`Osprey_gLCM`), or separately (`Osprey`, `LCModel`). You do not need to specify it in new job files.
 
 ### Fitting range
 
@@ -757,3 +746,107 @@ outputFolder = strrep(which('exampledata/sdat/jobSDAT.m'),'jobSDAT.m','derivativ
 In the job files in the `example` folder of the **Osprey** repository, the `which` and `strrep` functions ensures that an output folder `derivatives` in the folder where the job file `jobSDAT` resides. When designing your own job file, you will have to provide the full path to your desired output folder.
 
 Note that **Osprey** detects if the output folder already exists and contains data from a previous analysis. In this case, you will be prompted whether you would like to overwrite the existing output.
+
+## Creating job files with the CreateOspreyJob app
+
+Instead of writing a job file by hand, you can build it interactively. Type `CreateOspreyJob` in the MATLAB command window, or click **Create Job** in the **Osprey** start screen. The app walks you through all job options in seven steps (*Study*, *Datasets*, *Processing*, *Fitting*, *Quantification*, *Output*, *Review*). A colored dot next to each step shows whether that part of the job is complete.
+
+- **Datasets** are added one at a time with the **+ Add dataset** button. Each dataset card holds every file that belongs to one acquisition: metabolite data, water reference, short-TE water, metabolite-nulled data, MM water reference, T1-weighted image, external segmentation and SENSE reference. The *File types* check boxes choose which files the cards show. **Add multiple…** creates one dataset per selected metabolite file.
+- **Import BIDS…** scans a BIDS directory and fills in the dataset cards (see below).
+- **Open job…** loads an existing `.json` or `.m` job file for editing.
+- The **Review** step lists all problems found (missing files, inconsistent file lists, missing model procedures, ...) and shows a live preview of the JSON job file.
+- **Save JSON** writes the job as a `.json` file. **Export .m…** writes an equivalent, commented `.m` job script. **Save & open in Osprey** saves the job and loads it in the **Osprey** GUI. **Run headless** runs the whole pipeline (`RunOspreyJob`).
+
+The app can also be scripted:
+
+```octave
+app = CreateOspreyJob('myJob.json');   % open an existing job
+app.addDataset();                      % add an empty dataset card
+app.setDatasetFile(1, 'metab', '/data/sub-01/mrs/sub-01_svs.nii.gz');
+app.saveJSON('/data/derivatives/myJob.json');
+```
+
+## JSON job files
+
+Osprey accepts job files in two formats: MATLAB scripts (`.m`) and JSON (`.json`). The CSV job format of earlier versions is no longer supported. Please convert CSV jobs to JSON, for example by re-creating them in the CreateOspreyJob app.
+
+JSON job files contain the same information as `.m` job files. They are read by `OspreyJob` and run by the compiled version of **Osprey**. Values can be written with native JSON types. The string values (`"1"`, `"0.5"`) used by older versions of **Osprey** are still accepted. A minimal MEGA-PRESS job looks like this:
+
+```json
+{
+  "seqType": "MEGA",
+  "editTarget": ["GABA"],
+  "method": "Osprey_gLCM",
+  "ModelProcedure": {
+    "metab": ["3Step_Spline_invivo_MEGA-PRESS-GABA-off_Reg_Optim_Full_soft_constraint.json",
+              "3Step_Spline_invivo_MEGA-PRESS-GABA-diff1_Reg_Optim_Full_soft_constraint.json"],
+    "ref":   ["1Step_water.json"]
+  },
+  "lolim_range": 0.5, "uplim_range": 4.0,
+  "savePDF": 1,
+  "files":     ["/data/sub-01/mrs/sub-01_svs.nii.gz", "/data/sub-02/mrs/sub-02_svs.nii.gz"],
+  "files_ref": ["/data/sub-01/mrs/sub-01_mrsref.nii.gz", "/data/sub-02/mrs/sub-02_mrsref.nii.gz"],
+  "files_nii": ["/data/sub-01/anat/sub-01_T1w.nii.gz", "/data/sub-02/anat/sub-02_T1w.nii.gz"],
+  "outputFolder": "/data/derivatives/osprey"
+}
+```
+
+JSON keys map to the `.m` job options as follows:
+
+| JSON key | `.m` job option |
+|---|---|
+| `seqType`, `editTarget`, `dataScenario`, `MultiVoxel` | same name |
+| `SpecReg`, `UnstableWater`, `saveLCM`, `savejMRUI`, `saveVendor`, `saveNII`, `savePDF` | `opts.<key>` |
+| `SubSpecAlignment` (string, or object with `mets`/`mm`) | `opts.SubSpecAlignment` |
+| `SubSpecOrder` | `opts.Order` |
+| `ECCmetab`, `ECCmm` | `opts.ECC.raw`, `opts.ECC.mm` |
+| `undoPhaseCycle` | `opts.load.undoPhaseCycle` |
+| `method`, `includeMetabs`, `bLineKnotSpace`, `fitMM`, `controlFile`, `customLCModelBinary`, `GAP` | `opts.fit.<key>` |
+| `ModelProcedure` (object with `metab`, `ref`, `w`, `mm`) | `opts.fit.ModelProcedure` |
+| `lolim_range`/`uplim_range` (or `range`) | `opts.fit.range` |
+| `lolim_rangew`/`uplim_rangew` (or `rangeWater`) | `opts.fit.rangeWater` |
+| `MM3coModel`, `FWHMMM3co` | `opts.fit.coMM3`, `opts.fit.FWHMcoMM3` |
+| `basisSetFile` (file) / `basisSet` (file or folder) | `opts.fit.basisSetFile` / `opts.fit.basissetFolder` |
+| `RelaxationAtlas`, `RelaxationAtlasAge` | `opts.quantify.<key>` |
+| `deface` | `opts.img.deface` |
+| `exportParams` (folder) | `opts.exportParams.flag = 1`, `opts.exportParams.path` |
+| `cosmetics` (object with `LB`, `Zoom`), `MoCo` | `opts.cosmetics`, `opts.MoCo` |
+| `files`, `files_ref`, `files_w`, `files_mm`, `files_mm_ref`, `files_nii`, `files_seg`, `files_sense` | same name; one entry per dataset. `files_seg` entries are arrays (`["c1.nii", "c2.nii", "c3.nii"]` or `["4D.nii"]`) |
+| `file_stat`, `outputFolder` | same name |
+
+Model procedures can be given as full paths or just as file names. File names are looked up in the default model procedures shipped with **Osprey**. If `method` is `Osprey_gLCM` and no model procedures are given, **Osprey** uses the defaults for the sequence type.
+
+## BIDS datasets
+
+If your data are organized in [BIDS](https://bids.neuroimaging.io) format, **Osprey** can create the job for you:
+
+```
+myStudy/
+  participants.tsv
+  sub-01/ses-01/mrs/sub-01_ses-01_acq-press_svs.nii.gz
+  sub-01/ses-01/mrs/sub-01_ses-01_acq-press_mrsref.nii.gz
+  sub-01/ses-01/mrs/sub-01_ses-01_acq-shortTE_mrsref.nii.gz
+  sub-01/ses-01/anat/sub-01_ses-01_T1w.nii.gz
+  ...
+```
+
+`osp_bids2job` scans the `mrs` and `anat` folders of each subject and session and assigns every file a role:
+
+- `_svs`/`_mrsi`/`_act` files are metabolite data.
+- `_mrsref`/`_ref` files are water references.
+- `_w`, `_water` and `acq-shortTE` files are short-TE water.
+- `_mm`, `_metnull` and `inv-` files are metabolite-nulled data.
+- `anat/*_T1w.nii[.gz]` is the structural image.
+
+If there are several water references and none is marked as short-TE water, the one with the shortest `EchoTime` in its JSON sidecar is used as short-TE water. Different acquisitions in a session, such as PRESS and MEGA-PRESS, become separate datasets. Data stored in sub-folders, such as `mrs/sub-01_press/` with an `.sdat` file, or DICOM folders, are supported too. If `participants.tsv` exists, a statistics file for `file_stat` can be generated from it.
+
+In the app, use **Import BIDS…** and select the datasets you want to use. On the command line, or in a compiled or containerized setting, use the BIDS-App style entry point:
+
+```octave
+% one job for all participants with MEGA-PRESS data, written to <bids>/derivatives/osprey
+OspreyBIDSApp('/data/myStudy', '', 'group', 'acq', 'mega');
+
+% one job per participant, custom options from a (partial) JSON job file, and run Osprey
+OspreyBIDSApp('/data/myStudy', '/data/myStudy/derivatives/osprey', 'participant', ...
+              'participant_label', {'01', '02'}, 'config', 'myOptions.json', 'run', true);
+```

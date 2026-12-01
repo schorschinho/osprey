@@ -6,7 +6,7 @@ All **Osprey** functions descibed in the GUI section can alternatively be called
 MRSCont = RunOspreyJob('Path/To/Job/File');
 ```
 
-It may be preferable to view your analysis at each step by calling each command in turn. After setting up the job file, either as a Matlab .m file, .json, or .csv, the **Osprey** job is initialized as follows:
+It may be preferable to view your analysis at each step by calling each command in turn. After setting up the job file, either as a Matlab .m file or a .json file, the **Osprey** job is initialized as follows:
 
 ```octave
 MRSCont = OspreyJob('Path/To/Job/File');
