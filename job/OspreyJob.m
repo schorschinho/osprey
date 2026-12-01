@@ -2,7 +2,9 @@ function [MRSCont] = OspreyJob(jobFile,GUI,debug)
 %% [MRSCont] = OspreyJob(jobFile)
 %   This function loads the Osprey job defined in jobFile.
 %   The job can be submitted in the following formats:
-%       - .m
+%       - .m    (MATLAB script, see /exampledata/ for commented examples)
+%       - .json (e.g. created with the CreateOspreyJob app, osp_writeJobJSON
+%                or OspreyBIDSApp)
 %
 %   A valid Osprey job contains four distinct classes of items:
 %       1. basic information on the MRS sequence used
@@ -18,7 +20,7 @@ function [MRSCont] = OspreyJob(jobFile,GUI,debug)
 %
 %   INPUTS:
 %       jobFile     = File containing a correct Osprey job definition.
-%                     Accepted file formats are .m and .csv.
+%                     Accepted file formats are .m and .json.
 %       GUI         = flag to decide whether plot is used in GUI
 %
 %   OUTPUTS:
@@ -51,12 +53,13 @@ VersionStruct  = getCurrentVersion;
 switch ext
     case '.m'
         jobFileFormat = 'm';
-    case '.csv'
-        jobFileFormat = 'csv';
     case '.json'
         jobFileFormat = 'json';
+    case '.csv'
+        error('OspreyJob:csvNotSupported', ['CSV job files are no longer supported (Osprey 3.0). ' ...
+            'Please use a .json or .m job file - the CreateOspreyJob app can create one for you.']);
     otherwise
-        error('Unrecognized job file datatype. Job files need to end in .CSV, .M or .JSON');
+        error('OspreyJob:unknownFormat', 'Unrecognized job file datatype. Job files need to end in .m or .json.');
 end
 
 
@@ -65,250 +68,52 @@ if strcmp(jobFileFormat, 'm')
     run(jobFile);
 end
 
-%%% 3b. LOAD CSV FILE %%%
-if strcmp(jobFileFormat,'csv')
-    jobCSV = readtable(jobFile, 'Delimiter', ',');
-    % UTF-8 encoding may screw up the first column name; correct here
-    if ~strcmp(jobCSV.Properties.VariableNames{1}, 'files')
-        jobCSV.Properties.VariableNames{1} = 'files';
-    end
-    % Convert to a struct array
-    jobStruct = table2struct(jobCSV);
-
-    % Check whether the relevant fieldnames have been entered,
-    % and save them as separate cells to be saved into the MRSCont
-    % container.
-    if isfield(jobStruct, 'files')
-        files = {jobStruct.files};
-    else
-        error('Invalid job file! A job file needs to contain at least metabolite data in the field ''files''.');
-    end
-    if isfield(jobStruct, 'files_mm')  %re_mm Adding functionality for MM
-        files_mm = {jobStruct.files_mm};   %re_mm
-    end %re_mm
-    if isfield(jobStruct, 'files_mm_ref')
-        files_mm_ref = {jobStruct.files_mm_ref};
-    end
-    if isfield(jobStruct, 'files_ref')
-        files_ref = {jobStruct.files_ref};
-    end
-    if isfield(jobStruct, 'files_w')
-        files_w = {jobStruct.files_w};
-    end
-    if isfield(jobStruct, 'files_nii')
-        files_nii = {jobStruct.files_nii};
-    end
-    if isfield(jobStruct, 'files_seg')
-        files_seg = {jobStruct.files_seg};
-    end
-    if isfield(jobStruct, 'files_sense')
-        files_sense = {jobStruct.sense};
-    end
-    if isfield(jobStruct, 'outputFolder')
-        outputFolder = jobStruct(1).outputFolder;
-    else
-        error('Invalid job file! A job file needs to specify an output folder.');
-    end
-    if isfield(jobStruct,'seqType')
-        seqType = jobStruct(1).seqType;
-    else
-        fprintf('Sequence type is set to unedited (default). Please indicate otherwise in the csv-file or the GUI \n');
-        seqType = 'unedited';
-    end
-    if isfield(jobStruct,'MultiVoxel')
-        MultiVoxel = jobStruct(1).MultiVoxel;
-    else
-        fprintf('Multivoxel is set to single voxel spectroscopy  (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MultiVoxel = 'SVS';
-    end
-    if isfield(jobStruct,'editTarget')
-        MRSCont.opts.editTarget = jobStruct(1).editTarget;
-    else
-        fprintf('Editing target is set to none (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.editTarget = 'unedited';
-    end
-    if isfield(jobStruct,'savePDF')
-        MRSCont.opts.savePDF = jobStruct(1).savePDF;
-    else
-        fprintf('PDF-output will not be stored (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.savePDF = 0;
-    end
-    if isfield(jobStruct,'dataScenario')
-        dataScenario = jobStruct(1).dataScenario;
-    else
-        fprintf('Data scenario is set to ''invivo'' (default). Please indicate otherwise in the csv-file or the GUI \n');
-        dataScenario = 'invivo';
-    end
-    if isfield(jobStruct,'SpecReg')
-        MRSCont.opts.SpecReg = jobStruct(1).SpecReg;
-    else
-        fprintf('Spectral Registration is set to ''RobSpecReg'' (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.SpecReg = 'RobSpecReg';
-    end
-    if isfield(jobStruct,'saveLCM')
-        MRSCont.opts.saveLCM = jobStruct(1).saveLCM;
-    else
-        fprintf('LCModel-readable files will be saved (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.saveLCM = 1;
-    end
-    if isfield(jobStruct,'savejMRUI')
-        MRSCont.opts.savejMRUI = jobStruct(1).savejMRUI;
-    else
-        fprintf('jMRUI-readable files will be saved (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.savejMRUI = 1;
-    end
-    if isfield(jobStruct,'saveVendor')
-        MRSCont.opts.saveVendor = jobStruct(1).saveVendor;
-    else
-        fprintf('Vendor-specific files (SDAT/SPAR, RDA, P) will be saved (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.saveVendor = 1;
-    end
-    if isfield(jobStruct,'saveNII')
-        MRSCont.opts.saveNII = jobStruct(1).saveNII;
-    else
-        fprintf('NIfTI-MRS files will not be saved (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.saveNII = 0;
-    end
-    if isfield(jobStruct,'includeMetabs')
-        opts.fit.includeMetabs = jobStruct(1).includeMetabs;
-    else
-        fprintf('Included metabolites is set to default (default). Please indicate otherwise in the csv-file or the GUI \n');
-        opts.fit.includeMetabs = {'default'};
-    end
-    if isfield(jobStruct,'method')
-        MRSCont.opts.fit.method = jobStruct(1).method;
-    else
-        fprintf('Fitting algorithm is set to Osprey (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.fit.method = 'Osprey_gLCM';
-    end
-    if isfield(jobStruct,'lolim_range') && isfield(jobStruct,'uplim_range')
-        opts.fit.range = [jobStruct(1).lolim_range jobStruct(1).uplim_range];
-    else
-        fprintf('Fitting range is set to [0.5 4] ppm (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.fit.range = [0.5 4] ;
-    end
-    if isfield(jobStruct,'lolim_rangew') && isfield(jobStruct,'uplim_rangew')
-        MRSCont.opts.fit.rangeWater = [jobStruct(1).lolim_rangew jobStruct(1).uplim_rangew];
-    else
-        fprintf('Fitting range is set to [2.0 7.4] ppm (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.fit.rangeWater = [2.0 7.4] ;
-    end
-    if isfield(jobStruct,'KnotSpace')
-        MRSCont.opts.fit.bLineKnotSpace = jobStruct(1).KnotSpace;
-    else
-        fprintf('Baseline knot spacing is set to 0.4 ppm (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.fit.bLineKnotSpace = 0.4;
-    end
-    if isfield(jobStruct,'fitMM')
-        MRSCont.opts.fit.fitMM = jobStruct(1).fitMM;
-    else
-        fprintf('Adding macromolecule and lipid basis functions to the fit (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.fit.fitMM = 1;
-    end
-    if isfield(jobStruct,'RelaxationAtlas')
-        MRSCont.opts.quantify.RelaxationAtlas = jobStruct(1).RelaxationAtlas;
-    else
-        MRSCont.opts.quantify.RelaxationAtlas = 0;
-    end
-    if isfield(jobStruct,'RelaxationAtlasAge')
-        MRSCont.opts.quantify.RelaxationAtlasAge = jobStruct(1).RelaxationAtlasAge;
-    else
-        MRSCont.opts.quantify.RelaxationAtlasAge = 0;
-    end
-    if isfield(jobStruct,'deface')
-        MRSCont.opts.img.deface = jobStruct.deface;
-    else
-        fprintf('Structural images are not defaced (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.img.deface = 0;
-    end
-    if isfield(jobStruct,'exportParams')
-        MRSCont.opts.exportParams.flag = 1;
-        MRSCont.opts.exportParams.path = jobStruct(1).exportParams;
-        assert(isstring(jobStruct(1).exportParams), 'When exporting spectral fitting parameters, "exportParams" must be a string specifying the save directory')
-    else
-        fprintf('Spectral fitting parameters will not be saved (default). Please indicate otherwise in the csv-file or the GUI \n');
-        MRSCont.opts.exportParams.flag = 0;
-        MRSCont.opts.exportParams.path = {};
-    end
-end
-
 %%% 3c. LOAD JSON FILE %%%
+% JSON job files can be written by the CreateOspreyJob app, by
+% osp_writeJobJSON / OspreyBIDSApp, or by hand. Values may be stored with
+% native JSON types (numbers, arrays, objects) or - as in job files
+% created by earlier Osprey versions - as strings ("1", "0.5").
 if strcmp(jobFileFormat,'json')
-    fid = fopen(jobFile); 
-    raw = fread(fid,inf); 
-    str = char(raw'); 
-    fclose(fid); 
-    if strcmp('win',osp_platform('filesys'))
-        str = strrep(str,'\','\\');
-    end
-    pattern = '[ \t\n]*“'; % Match zero or more spaces, tabs, or newlines, followed by a double quote
-    replacement = '"'; % Replace the matched string with just a double quote
-    str = regexprep(str, pattern, replacement);
-    jobStruct  = jsondecode(str);
+    jobStruct  = osp_readJobJSON(jobFile);
 
     % Check whether the relevant fieldnames have been entered,
     % and save them as separate cells to be saved into the MRSCont
     % container.
     if isfield(jobStruct, 'files')
-        if ~iscell(jobStruct.files{1}) || size(jobStruct.files,1) == 1
-            files = jobStruct.files';
-        end
-        if iscell(jobStruct.files{1})
-            files = cellfun(@transpose,jobStruct.files,'UniformOutput',false);
-        end
+        files = localFileList(jobStruct.files);
     else
         error('Invalid job file! A job file needs to contain at least metabolite data in the field ''files''.');
     end
     if isfield(jobStruct, 'files_mm')  %re_mm Adding functionality for MM
-        if ~iscell(jobStruct.files_mm{1}) || size(jobStruct.files_mm,1) == 1
-            files_mm = jobStruct.files_mm';   %re_mm
-        end
-        if iscell(jobStruct.files_mm{1})
-            files_mm = cellfun(@transpose,jobStruct.files_mm,'UniformOutput',false);
-        end
+        files_mm = localFileList(jobStruct.files_mm);   %re_mm
     end %re_mm
     if isfield(jobStruct, 'files_mm_ref')
-        if ~iscell(jobStruct.files_mm_ref{1}) || size(jobStruct.files_mm_ref,1) == 1
-            files_mm_ref = jobStruct.files_mm_ref';
-        end
-        if iscell(jobStruct.files_mm_ref{1})
-            files_mm_ref = cellfun(@transpose,jobStruct.files_mm_ref,'UniformOutput',false);
-        end
+        files_mm_ref = localFileList(jobStruct.files_mm_ref);
     end
     if isfield(jobStruct, 'files_ref')
-        if ~iscell(jobStruct.files_ref{1}) || size(jobStruct.files_ref,1) == 1
-            files_ref = jobStruct.files_ref';
-        end
-        if iscell(jobStruct.files_ref{1})
-            files_ref = cellfun(@transpose,jobStruct.files_ref,'UniformOutput',false);
-        end
+        files_ref = localFileList(jobStruct.files_ref);
     end
     if isfield(jobStruct, 'files_w')
-        if ~iscell(jobStruct.files_w{1}) || size(jobStruct.files_w,1) == 1
-            files_w = jobStruct.files_w';
-        end
-        if iscell(jobStruct.files_w{1})
-            files_w = cellfun(@transpose,jobStruct.files_w,'UniformOutput',false);
-        end
+        files_w = localFileList(jobStruct.files_w);
     end
     if isfield(jobStruct, 'files_nii')
-        files_nii = jobStruct.files_nii';
+        files_nii = localFileList(jobStruct.files_nii);
     end
     if isfield(jobStruct, 'files_seg')
-        files_seg = jobStruct.files_seg';
+        files_seg = localSegList(jobStruct.files_seg);
     end
     if isfield(jobStruct, 'files_sense')
-        files_sense = jobStruct.sense';
+        files_sense = localFileList(jobStruct.files_sense);
+    elseif isfield(jobStruct, 'sense')
+        files_sense = localFileList(jobStruct.sense);
     end
     if isfield(jobStruct, 'outputFolder')
-        outputFolder = jobStruct.outputFolder{1};
+        outputFolder = localFirst(jobStruct.outputFolder);
     else
         error('Invalid job file! A job file needs to specify an output folder.');
     end
     if isfield(jobStruct, 'file_stat')
-        file_stat = jobStruct.file_stat{1};
-    else
-        '';
+        file_stat = localFirst(jobStruct.file_stat);
     end
     if isfield(jobStruct,'seqType')
         seqType = jobStruct.seqType;
@@ -317,18 +122,10 @@ if strcmp(jobFileFormat,'json')
     end
     if isfield(jobStruct,'MultiVoxel')
         MultiVoxel = jobStruct.MultiVoxel;
-    else
-        MultiVoxel = 'SVS';
     end
     if isfield(jobStruct,'editTarget')
-        editTarget = jobStruct.editTarget';
-    else
-        editTarget = {'none'};
-    end
-    if isfield(jobStruct,'savePDF')
-        MRSCont.opts.savePDF = jobStruct.savePDF;
-    else
-        MRSCont.opts.savePDF = 0;
+        % If absent, the sequence-specific default is used (see below)
+        editTarget = reshape(cellstr(jobStruct.editTarget), 1, []);
     end
     if isfield(jobStruct,'dataScenario')
         dataScenario = jobStruct.dataScenario;
@@ -341,20 +138,22 @@ if strcmp(jobFileFormat,'json')
         MRSCont.opts.SpecReg = 'RobSpecReg';
     end
     if isfield(jobStruct,'SubSpecAlignment')
+        % Either a string (metabolite data) or an object with fields
+        % "mets" and "mm"
         MRSCont.opts.SubSpecAlignment = jobStruct.SubSpecAlignment;
     else
         MRSCont.opts.SubSpecAlignment = 'L2Norm';
     end
     if isfield(jobStruct,'UnstableWater')
-        MRSCont.opts.UnstableWater = str2num(jobStruct.UnstableWater);
+        MRSCont.opts.UnstableWater = localNum(jobStruct.UnstableWater);
     else
         MRSCont.opts.UnstableWater = 0;
     end
     if isfield(jobStruct,'ECCmetab')
-        MRSCont.opts.ECC.raw = str2num(jobStruct.ECCmetab);
+        MRSCont.opts.ECC.raw = localNum(jobStruct.ECCmetab)';
     end
     if isfield(jobStruct,'ECCmm')
-        MRSCont.opts.ECC.mm = str2num(jobStruct.ECCmm);
+        MRSCont.opts.ECC.mm = localNum(jobStruct.ECCmm)';
     else
         MRSCont.opts.ECC.mm = 1;
     end
@@ -362,127 +161,154 @@ if strcmp(jobFileFormat,'json')
         opts.fit.coMM3 = jobStruct.MM3coModel;
     end
     if isfield(jobStruct,'FWHMMM3co')
-        opts.fit.FWHMcoMM3= str2num(jobStruct.FWHMMM3co);
-        if isempty(opts.fit.FWHMcoMM3) || strcmp(opts.fit.FWHMcoMM3,' ')
-            opts.fit.FWHMcoMM3 = 14;
-        end
+        opts.fit.FWHMcoMM3 = localNum(jobStruct.FWHMMM3co);
+    end
+    if exist('opts','var') && isfield(opts,'fit') && isfield(opts.fit,'coMM3') && ...
+            (~isfield(opts.fit,'FWHMcoMM3') || isempty(opts.fit.FWHMcoMM3))
+        opts.fit.FWHMcoMM3 = 14;
     end
     if isfield(jobStruct,'saveLCM')
-        MRSCont.opts.saveLCM = str2num(jobStruct.saveLCM);
+        MRSCont.opts.saveLCM = localNum(jobStruct.saveLCM);
     else
         MRSCont.opts.saveLCM = 0;
     end
     if isfield(jobStruct,'savejMRUI')
-        MRSCont.opts.savejMRUI = str2num(jobStruct.savejMRUI);
+        MRSCont.opts.savejMRUI = localNum(jobStruct.savejMRUI);
+    elseif isfield(jobStruct,'saveJMRUI')
+        MRSCont.opts.savejMRUI = localNum(jobStruct.saveJMRUI);
     else
         MRSCont.opts.savejMRUI = 0;
     end
     if isfield(jobStruct,'saveVendor')
-        MRSCont.opts.saveVendor = str2num(jobStruct.saveVendor);
+        MRSCont.opts.saveVendor = localNum(jobStruct.saveVendor);
     else
         MRSCont.opts.saveVendor = 0;
     end
     if isfield(jobStruct,'saveNII')
-        MRSCont.opts.saveNII = str2num(jobStruct.saveNII);
+        MRSCont.opts.saveNII = localNum(jobStruct.saveNII);
     else
         MRSCont.opts.saveNII = 0;
     end
     if isfield(jobStruct,'savePDF')
-        MRSCont.opts.savePDF = str2num(jobStruct.savePDF);
+        MRSCont.opts.savePDF = localNum(jobStruct.savePDF);
     else
         MRSCont.opts.savePDF = 0;
     end
     if isfield(jobStruct,'includeMetabs')
-        opts.fit.includeMetabs = jobStruct.includeMetabs';
+        opts.fit.includeMetabs = reshape(cellstr(jobStruct.includeMetabs), 1, []);
     else
         opts.fit.includeMetabs = {'default'};
     end
     if isfield(jobStruct,'method')
         opts.fit.method = jobStruct.method;
     else
-        opts.fit.method = 'Osprey';
+        opts.fit.method = 'Osprey_gLCM';
     end
-    if isfield(jobStruct,'lolim_range') && isfield(jobStruct,'uplim_range')
-        opts.fit.range = [str2num(jobStruct.lolim_range) str2num(jobStruct.uplim_range)];
+    if isfield(jobStruct,'range')
+        opts.fit.range = reshape(localNum(jobStruct.range), 1, []);
+    elseif isfield(jobStruct,'lolim_range') && isfield(jobStruct,'uplim_range')
+        opts.fit.range = [localNum(jobStruct.lolim_range) localNum(jobStruct.uplim_range)];
     else
         MRSCont.opts.fit.range = [0.2 4.2] ;
     end
-    if isfield(jobStruct,'lolim_rangew') && isfield(jobStruct,'uplim_rangew')
-        MRSCont.opts.fit.rangeWater = [str2num(jobStruct.lolim_rangew) str2num(jobStruct.uplim_rangew)];
+    if isfield(jobStruct,'rangeWater')
+        MRSCont.opts.fit.rangeWater = reshape(localNum(jobStruct.rangeWater), 1, []);
+    elseif isfield(jobStruct,'lolim_rangew') && isfield(jobStruct,'uplim_rangew')
+        MRSCont.opts.fit.rangeWater = [localNum(jobStruct.lolim_rangew) localNum(jobStruct.uplim_rangew)];
     else
         MRSCont.opts.fit.rangeWater = [2.0 7.4] ;
     end
     if isfield(jobStruct,'bLineKnotSpace')
-        MRSCont.opts.fit.bLineKnotSpace = str2num(jobStruct.bLineKnotSpace);
+        MRSCont.opts.fit.bLineKnotSpace = localNum(jobStruct.bLineKnotSpace);
     else
         MRSCont.opts.fit.bLineKnotSpace = 0.4;
     end
     if isfield(jobStruct,'fitMM')
-        MRSCont.opts.fit.fitMM = str2num(jobStruct.fitMM);
+        MRSCont.opts.fit.fitMM = localNum(jobStruct.fitMM);
     else
         MRSCont.opts.fit.fitMM = 1;
     end
+    if isfield(jobStruct,'GAP') && isstruct(jobStruct.GAP)
+        gapNames = fieldnames(jobStruct.GAP);
+        for gg = 1:length(gapNames)
+            opts.fit.GAP.(gapNames{gg}) = reshape(localNum(jobStruct.GAP.(gapNames{gg})), 1, []);
+        end
+    end
     if isfield(jobStruct,'RelaxationAtlas')
-        MRSCont.opts.quantify.RelaxationAtlas = jobStruct.RelaxationAtlas;
+        MRSCont.opts.quantify.RelaxationAtlas = localNum(jobStruct.RelaxationAtlas);
     else
         MRSCont.opts.quantify.RelaxationAtlas = 0;
     end
     if isfield(jobStruct,'RelaxationAtlasAge')
-        MRSCont.opts.quantify.RelaxationAtlasAge = jobStruct.RelaxationAtlasAge;
+        MRSCont.opts.quantify.RelaxationAtlasAge = localNum(jobStruct.RelaxationAtlasAge);
     else
         MRSCont.opts.quantify.RelaxationAtlasAge = 0;
     end
-    if isfield(jobStruct,'basisSet')
+    if isfield(jobStruct,'basisSet') && ~isempty(jobStruct.basisSet)
         if isfolder(jobStruct.basisSet)
             opts.fit.basissetFolder = jobStruct.basisSet;
         else
             opts.fit.basisSetFile = jobStruct.basisSet;
         end
     end
-    if isfield(jobStruct,'basisSetFile')
+    if isfield(jobStruct,'basisSetFile') && ~isempty(jobStruct.basisSetFile)
         opts.fit.basisSetFile = jobStruct.basisSetFile;
     end
-    if isfield(jobStruct,'controlFile')
+    if isfield(jobStruct,'controlFile') && ~isempty(jobStruct.controlFile)
         MRSCont.opts.fit.controlFile = jobStruct.controlFile;
     end
-    if isfield(jobStruct,'customLCModelBinary')
+    if isfield(jobStruct,'customLCModelBinary') && ~isempty(jobStruct.customLCModelBinary)
         MRSCont.opts.fit.customLCModelBinary = jobStruct.customLCModelBinary;
     end
     if isfield(jobStruct,'deface')
-        opts.img.deface = str2num(jobStruct.deface);
+        opts.img.deface = localNum(jobStruct.deface);
     else
         opts.img.deface = 0;
     end
     if isfield(jobStruct,'undoPhaseCycle')
-        opts.load.undoPhaseCycle = str2num(jobStruct.undoPhaseCycle);
+        opts.load.undoPhaseCycle = localNum(jobStruct.undoPhaseCycle);
     else
         opts.load.undoPhaseCycle = 1;
     end
     if isfield(jobStruct,'SubSpecOrder')
-        MRSCont.opts.Order = jobStruct.SubSpecOrder';
+        MRSCont.opts.Order = reshape(localNum(jobStruct.SubSpecOrder), 1, []);
     else
         MRSCont.opts.Order = [];
     end
+    if isfield(jobStruct,'cosmetics') && isstruct(jobStruct.cosmetics)
+        cosNames = fieldnames(jobStruct.cosmetics);
+        for cc = 1:length(cosNames)
+            MRSCont.opts.cosmetics.(cosNames{cc}) = localNum(jobStruct.cosmetics.(cosNames{cc}));
+        end
+    end
+    if isfield(jobStruct,'MoCo') && isstruct(jobStruct.MoCo)
+        MRSCont.opts.MoCo = jobStruct.MoCo;
+    end
     debug = '11';
-    if isfield(jobStruct,'exportParams')
+    if isfield(jobStruct,'exportParams') && ~isempty(jobStruct.exportParams)
         MRSCont.opts.exportParams.flag = 1;
         MRSCont.opts.exportParams.path = jobStruct.exportParams;
-        assert(isstring(jobStruct.exportParams), 'When exporting spectral fitting parameters, "exportParams" must be a string specifying the save directory')
+        assert(ischar(jobStruct.exportParams) || isstring(jobStruct.exportParams), 'When exporting spectral fitting parameters, "exportParams" must be a string specifying the save directory')
     else
-        fprintf('Spectral fitting parameters will not be saved (default). Please indicate otherwise in the csv-file or the GUI \n');
+        fprintf('Spectral fitting parameters will not be saved (default). Please indicate otherwise in the job file \n');
         MRSCont.opts.exportParams.flag = 0;
         MRSCont.opts.exportParams.path = {};
     end
     if isfield(jobStruct,'ModelProcedure')
-       if isfield(jobStruct.ModelProcedure,'metab')
-           opts.fit.ModelProcedure.metab = jobStruct.ModelProcedure.metab';
-       end
-       if isfield(jobStruct.ModelProcedure,'ref')
-           opts.fit.ModelProcedure.ref = jobStruct.ModelProcedure.ref;
-       end
-       if isfield(jobStruct.ModelProcedure,'w')
-           opts.fit.ModelProcedure.w = jobStruct.ModelProcedure.w;
-       end
+        mpNames = {'metab','ref','w','mm'};
+        for mm = 1:length(mpNames)
+            if isfield(jobStruct.ModelProcedure, mpNames{mm})
+                mpEntry = jobStruct.ModelProcedure.(mpNames{mm});
+                if ischar(mpEntry) || isstring(mpEntry)
+                    mpEntry = cellstr(mpEntry);
+                end
+                % One row of model procedures per spectrum to be modeled
+                if isvector(mpEntry)
+                    mpEntry = reshape(mpEntry, 1, []);
+                end
+                opts.fit.ModelProcedure.(mpNames{mm}) = mpEntry;
+            end
+        end
     end
 end
 
@@ -498,6 +324,33 @@ if exist('opts','var')
             end
         end
     end
+end
+
+% Several example job files use 'opts.saveJMRUI'; the option is called
+% 'savejMRUI' internally.
+if isfield(MRSCont.opts, 'saveJMRUI')
+    MRSCont.opts.savejMRUI = MRSCont.opts.saveJMRUI;
+    MRSCont.opts = rmfield(MRSCont.opts, 'saveJMRUI');
+end
+
+if ~isfield(MRSCont.opts.fit, 'method') || isempty(MRSCont.opts.fit.method)
+    MRSCont.opts.fit.method = 'Osprey_gLCM';
+end
+
+% The legacy Osprey linear-combination model is no longer supported as a
+% fitting method in job files (Osprey 3.0 and later).
+switch MRSCont.opts.fit.method
+    case {'Osprey_gLCM', 'LCModel'}
+        % supported
+    case 'Osprey'
+        error('OspreyJob:legacyFitMethod', ['The legacy fitting method ''Osprey'' is no longer supported (Osprey 3.0). ' ...
+            'Please set the fitting method in your job file to ''Osprey_gLCM'' (recommended) or ''LCModel'':\n' ...
+            '   .m job file:    opts.fit.method = ''Osprey_gLCM'';\n' ...
+            '   .json job file: "method": "Osprey_gLCM"\n' ...
+            'If no model procedures are specified, the defaults for your sequence type are used.']);
+    otherwise
+        error('OspreyJob:unknownFitMethod', 'Unknown fitting method ''%s''. Valid options are ''Osprey_gLCM'' and ''LCModel''.', ...
+            MRSCont.opts.fit.method);
 end
 
 if ~isfield(MRSCont.opts, 'UnstableWater')
@@ -520,7 +373,7 @@ else if ~isfield(MRSCont.opts.SubSpecAlignment, 'mets')
 end
 
 if ~isfield(MRSCont.opts,'exportParams')
-    fprintf('Spectral fitting parameters will not be saved (default). Please indicate otherwise in the csv-file or the GUI \n');
+    fprintf('Spectral fitting parameters will not be saved (default). Please indicate otherwise in the job file \n');
     MRSCont.opts.exportParams.flag = 0;
     MRSCont.opts.exportParams.path = {};
 end
@@ -531,13 +384,12 @@ end
 switch seqType
     case 'unedited'
         MRSCont.flags.isUnEdited    = 1;
-        MRSCont.opts.editTarget             = {'none'}; 
-        if ~isfield(MRSCont.opts.fit, 'GAP')
-            MRSCont.opts.fit.GAP.A = [];
-            MRSCont.opts.fit.GAP.mm = [];
-            MRSCont.opts.fit.GAP.ref = [];
-            MRSCont.opts.fit.GAP.ref_mm = [];
-            MRSCont.opts.fit.GAP.w = [];
+        MRSCont.opts.editTarget             = {'none'};
+        gapFields = {'A','mm','ref','ref_mm','w'};
+        for gg = 1:length(gapFields)
+            if ~isfield(MRSCont.opts.fit, 'GAP') || ~isfield(MRSCont.opts.fit.GAP, gapFields{gg})
+                MRSCont.opts.fit.GAP.(gapFields{gg}) = [];
+            end
         end
         if ~isfield(MRSCont.opts.fit, 'MeanMM')
             MRSCont.opts.fit.MeanMM = 0;
@@ -652,8 +504,27 @@ switch seqType
 end
 
 % AUtomatically check whehther LCModel is used and turn on RAW export
-if strcmp(opts.fit.method, 'LCModel')
+if strcmp(MRSCont.opts.fit.method, 'LCModel')
     MRSCont.opts.saveLCM = 1;
+end
+
+% Osprey_gLCM requires model procedures. If none are given in the job
+% file, use the sequence-specific defaults shipped with Osprey.
+if strcmp(MRSCont.opts.fit.method, 'Osprey_gLCM')
+    hasMMData = exist('files_mm','var') && ~isempty(files_mm);
+    [defaultMP] = osp_jobDefaultModelProcedure(seqType, MRSCont.opts.editTarget, hasMMData);
+    mpNames = {'metab','ref','w','mm'};
+    for mm = 1:length(mpNames)
+        if ~isfield(MRSCont.opts.fit, 'ModelProcedure') || ~isfield(MRSCont.opts.fit.ModelProcedure, mpNames{mm}) ...
+                || isempty(MRSCont.opts.fit.ModelProcedure.(mpNames{mm}))
+            MRSCont.opts.fit.ModelProcedure.(mpNames{mm}) = defaultMP.(mpNames{mm});
+        else
+            % Resolve model procedures given by name only (e.g.
+            % '1Step_water.json') relative to the Osprey defaults folder
+            MRSCont.opts.fit.ModelProcedure.(mpNames{mm}) = ...
+                localResolveModelProcedure(MRSCont.opts.fit.ModelProcedure.(mpNames{mm}));
+        end
+    end
 end
 
 % Parse the data scenario entry
@@ -691,6 +562,8 @@ if exist('MultiVoxel','var')
 
         case 'MRSI'
             MRSCont.flags.isMRSI = 1;
+        case 'SVS'
+            % single-voxel spectroscopy (default)
         otherwise
             warning('Multi voxel must be ''PRIAM'' or ''MRSI''in the job file, and has been set to ''single voxel'' (default).');
     end
@@ -713,7 +586,7 @@ end
 % Parse spectral registration entry
 if ~isfield(MRSCont.opts,'SpecReg')
     MRSCont.opts.SpecReg = 'RobSpecReg';
-    warning('Spectral registration must be ''RobSpecReg'', ''RestSpecReg'' or ''none''  in the job file, and has been set to ''RobSpecReg'' (default).');
+    warning('Spectral registration must be ''RobSpecReg'', ''ProbSpecReg'', ''RestrSpecReg'' or ''none'' in the job file, and has been set to ''RobSpecReg'' (default).');
 end
 
 if exist('file_stat','var')
@@ -901,12 +774,12 @@ if ~GUI
             delete(fullfile(outputFolder, 'LogFile.txt'));   
             diary(fullfile(outputFolder, 'LogFile.txt'));
             disp('Continue with loading new job, overwriting existing job.');
-            fprintf([jobFile '\n']);
+            fprintf('%s\n', jobFile);
             fprintf(['Timestamp %s ' MRSCont.ver.Osp '\n'], datestr(now,'mmmm dd, yyyy HH:MM:SS'));
         end
     else
         diary(fullfile(outputFolder, 'LogFile.txt'));
-        fprintf([jobFile '\n']);
+        fprintf('%s\n', jobFile);
         fprintf(['Timestamp %s ' MRSCont.ver.Osp '\n'], datestr(now,'mmmm dd, yyyy HH:MM:SS'));
     end
 else
@@ -986,12 +859,12 @@ else
                 delete(fullfile(outputFolder, 'LogFile.txt'));
                 diary(fullfile(outputFolder, 'LogFile.txt'));
                 disp('Continue with loading new job, overwriting existing job.');
-                fprintf([jobFile '\n']);
+                fprintf('%s\n', jobFile);
                 fprintf(['Timestamp %s ' MRSCont.ver.Osp '\n'], datestr(now,'mmmm dd, yyyy HH:MM:SS'));
         end
     else
     diary(fullfile(outputFolder, 'LogFile.txt'));
-    fprintf([jobFile '\n']);
+    fprintf('%s\n', jobFile);
     fprintf(['Timestamp %s ' MRSCont.ver.Osp  '\n'], datestr(now,'mmmm dd, yyyy HH:MM:SS'));
     end
 end
@@ -1008,4 +881,92 @@ MRSCont = saveMRSCont;
 diary off
 close all;
 
+end
+
+
+%%% LOCAL FUNCTIONS %%%
+function val = localNum(val)
+% Convert job-file values to numbers. Older JSON job files store numbers
+% and flags as strings ("1", "0.5"); newer ones use native JSON numbers.
+if ischar(val) || isstring(val)
+    val = str2num(char(val)); %#ok<ST2NM> (supports '[0 1]' vectors)
+elseif iscell(val)
+    val = cellfun(@localNum, val);
+elseif islogical(val)
+    val = double(val);
+end
+end
+
+function list = localFileList(list)
+% Normalize a JSON file list to a 1 x nDatasets cell array. Entries can be
+% strings, or arrays of strings (multiple files per dataset).
+if ischar(list) || isstring(list)
+    list = cellstr(list);
+end
+if isempty(list)
+    list = {};
+    return
+end
+for ii = 1:numel(list)
+    if iscell(list{ii})
+        list{ii} = reshape(list{ii}, 1, []);
+    end
+end
+list = reshape(list, 1, []);
+end
+
+function list = localSegList(list)
+% Normalize external segmentation files to a 1 x nDatasets cell array,
+% where each entry is a 1x3 (GM, WM, CSF) or 1x1 (4D NIfTI) cellstr.
+if ischar(list) || isstring(list)
+    list = {cellstr(list)};
+end
+if isempty(list)
+    list = {};
+    return
+end
+if iscellstr(list)
+    % A flat list of strings is interpreted as one (4D) segmentation file
+    % per dataset. Use nested arrays [["c1","c2","c3"], ...] for separate
+    % GM/WM/CSF files.
+    % wrap each file into its own 1x1 cell (one 4D file per dataset)
+    list = cellfun(@(x) {x}, reshape(list, 1, []), 'UniformOutput', false);
+    return
+end
+for ii = 1:numel(list)
+    list{ii} = reshape(cellstr(list{ii}), 1, []);
+end
+list = reshape(list, 1, []);
+end
+
+function val = localFirst(val)
+% Return a single string from a JSON string or array of strings
+if iscell(val)
+    if isempty(val)
+        val = '';
+    else
+        val = val{1};
+    end
+end
+val = char(val);
+end
+
+function mp = localResolveModelProcedure(mp)
+% Resolve model-procedure entries that are not full paths: first relative
+% to the Osprey default model procedures, then on the MATLAB path.
+if ischar(mp) || isstring(mp)
+    mp = cellstr(mp);
+end
+defaultFolder = osp_jobModelProcedureFolder();
+for ii = 1:numel(mp)
+    if ~ischar(mp{ii}) || isempty(mp{ii}) || isfile(mp{ii})
+        continue
+    end
+    candidate = fullfile(defaultFolder, mp{ii});
+    if isfile(candidate)
+        mp{ii} = candidate;
+    elseif ~isempty(which(mp{ii}))
+        mp{ii} = which(mp{ii});
+    end
+end
 end

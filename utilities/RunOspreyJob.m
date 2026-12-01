@@ -7,7 +7,7 @@ function [MRSCont] = RunOspreyJob(jobFilePath)
 %       MRSCont = RunOspreyJob(jobFilePath)
 %
 %   INPUTS:
-%       jobFilePath     = path to the Osprey jobfile (.m, .csv or .json).
+%       jobFilePath     = path to the Osprey jobfile (.m or .json).
 %
 %   OUTPUTS:
 %       MRSCont     = Osprey MRS data container.
