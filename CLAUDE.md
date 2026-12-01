@@ -42,7 +42,7 @@ OspreyJob(jobFile) -> OspreyLoad -> OspreyProcess -> OspreyFit -> OspreyCoreg ->
 | `utilities/` | Helpers (`RunOspreyJob`, `CompileOspreyStandalone`, BIDS helpers `GenerateBIDSStructure`, `osp_WriteBIDsTable`) |
 | `libraries/` | Bundled third-party code (FID-A with `io_*`/`op_*`, dicm2nii, LCModel, ...). Treat as vendored; avoid editing unless necessary |
 | `ci/` | CI tests and job files; `ci/rawdata_CI/` test data; Azure pipeline YAMLs; `ci/tests/` unit tests for the job model/app/BIDS |
-| `exampledata/` | Example data + richly commented example job files per vendor (`exampledata/*/job*.m`) — the best reference for `.m` job syntax |
+| `exampledata/` | Example data (BIDS layout: `sub-XX/ses-01/{mrs,anat}`, `_acq-<seq>_svs`/`_mrsref` names, vendor formats kept) + richly commented example job files per vendor (`exampledata/*/job*.m`) — the best reference for `.m` job syntax. ima/rda/p/twix-MEGA/HERMES/HERCULES ship jobs only (no data) |
 | `docs_source/` | Bookdown sources of the documentation website (`03-jobfiles.Rmd` documents job files) |
 
 ## Conventions
@@ -66,6 +66,11 @@ OspreyJob(jobFile) -> OspreyLoad -> OspreyProcess -> OspreyFit -> OspreyCoreg ->
 ## Testing
 - Fast unit tests (no SPM, seconds): `runtests('ci/tests')` — job model round-trip,
   `OspreyJob` parsing, BIDS scanner, job-builder app.
+- Example-data tests (`ci/tests/examples/`, see its README): `runExampleTests('parse')`
+  (seconds, all 17 example jobs), `'noseg'` (full pipeline without Seg on the examples with
+  data, ~30–40 min), `'full'` (incl. Seg, slow). Examples are registered in
+  `exampleRegistry.m`; optional regression references in `references/*.json` are written
+  with `updateExampleReferences` (none stored yet). Only run `noseg`/`full` when asked.
 - Full CI (slow, minutes–hours, needs SPM12): `ci/UnitTest.m` runs `ci/Osp_*_CL_*.m` on
   `ci/rawdata_CI`. Don't launch it unless asked.
 - When using the MATLAB MCP tools: never call `restoredefaultpath` (breaks the MCP link).

@@ -6,7 +6,7 @@ The job file system ensures that all processing, modeling, and quantification st
 
 ## Example job file
                                                                           
-The following box contains the [example job file `jobSDAT.m`](https://github.com/schorschinho/osprey/blob/develop/exampledata/sdat/UnEdited/jobSDAT.m), defining a batched analysis of the two Philips PRESS (TE = 30 ms) datasets that are included in the `exampledata/sdat/` directory of the [**Osprey** repository](https://github.com/schorschinho/osprey). You can click on the dropdown arrow on the right to take a look through the file, and then read on for a detailed description of each job file item.
+The following box contains the [example job file `jobSDAT.m`](https://github.com/schorschinho/osprey/blob/develop/exampledata/sdat/UnEdited/jobSDAT.m), defining a batched analysis of the two Philips PRESS (TE = 35 ms) datasets that are included in the `exampledata/sdat/UnEdited/` directory of the [**Osprey** repository](https://github.com/schorschinho/osprey). You can click on the dropdown arrow on the right to take a look through the file, and then read on for a detailed description of each job file item.
 
 Example job file `jobSDAT.m`:
 ```octave
@@ -222,18 +222,20 @@ for kk = 1:length(subs)
     sess        = sess([sess.isdir]);
     sess        = sess(contains({sess.name},'ses'));
     for ll = 1:length(sess)
+        % BIDS folders and file-name prefix of this subject/session
+        mrs_dir  = fullfile(sess(ll).folder, sess(ll).name, 'mrs');
+        anat_dir = fullfile(sess(ll).folder, sess(ll).name, 'anat');
+        prefix   = [subs(kk).name '_' sess(ll).name];   % e.g. 'sub-01_ses-01'
 
         % Specify metabolite data
         % (MANDATORY)
-        dir_metabolite    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press' filesep '*.SDAT']);
-        files(counter)      = {[dir_metabolite(end).folder filesep dir_metabolite(end).name]};
+        files(counter)      = {fullfile(mrs_dir, [prefix '_acq-press_svs.sdat'])};
 
         % Specify water reference data for eddy-current correction (same sequence as metabolite data!)
         % (OPTIONAL)
         % Leave empty for GE P-files (.7) - these include water reference data by
         % default.
-        dir_ref    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press-ref' filesep '*.SDAT']);
-        files_ref(counter)  = {[dir_ref(end).folder filesep dir_ref(end).name]};
+        files_ref(counter)  = {fullfile(mrs_dir, [prefix '_acq-press_mrsref.sdat'])};
 
         % Specify water data for quantification (e.g. short-TE water scan)
         % (OPTIONAL)
@@ -247,18 +249,18 @@ for kk = 1:length(subs)
         % (OPTIONAL)
         % Link to single NIfTI (*.nii) files for Siemens and Philips data
         % Link to DICOM (*.dcm) folders for GE data
-        files_nii(counter)  = {[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep sess(ll).name '_T1w.nii.gz']};
+        files_nii(counter)  = {fullfile(anat_dir, [prefix '_T1w.nii.gz'])};
 
         % External segmentation results
         % (OPTIONAL)
         % Link to NIfTI (*.nii or *.nii.gz) files with segmentation results
         % Add supply gray matter, white matter, and CSF as 1 x 3 cell within a
         % cell array  or a single 4D file in the same order supplied as 1 x 1 cell;
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c1' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c2' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c3' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['c1' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c2' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c3' prefix '_T1w.nii.gz'])}};
 
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep '4D' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['4D' prefix '_T1w.nii.gz'])}};
 
         counter             = counter + 1;
     end
@@ -628,8 +630,8 @@ The `files` variable is defined as a cell array of full paths to the raw MRS dat
 ```octave
 % Specify metabolite data
 % (MANDATORY)
-files       = {which('exampledata/sdat/sub-01/mrs/sub-01_press/sub-01_PRESS_35_act.sdat'),...
-               which('exampledata/sdat/sub-02/mrs/sub-02_press/sub-02_PRESS_35_act.sdat')};
+files       = {which('exampledata/sdat/UnEdited/sub-01/ses-01/mrs/sub-01_ses-01_acq-press_svs.sdat'),...
+               which('exampledata/sdat/UnEdited/sub-02/ses-01/mrs/sub-02_ses-01_acq-press_svs.sdat')};
 ```
 
 In the job files in the `exampledata` folder of the **Osprey** repository, the `which` function ensures that the paths are correctly defined regardless of where you put your **Osprey** folder. When designing your own job file, you will have to provide the full paths to your raw data, e.g.:
@@ -637,8 +639,8 @@ In the job files in the `exampledata` folder of the **Osprey** repository, the `
 ```octave
 % Specify metabolite data
 % (MANDATORY)
-files       = {'/Users/Georg/Documents/MRSData/study-01/sub-01/mrs/sub-01_press/sub-01_PRESS_35_act.sdat',...
-               '/Users/Georg/Documents/MRSData/study-01/sub-02/mrs/sub-02_press/sub-02_PRESS_35_act.sdat',};
+files       = {'/Users/Georg/Documents/MRSData/study-01/sub-01/mrs/sub-01_acq-press_svs.sdat',...
+               '/Users/Georg/Documents/MRSData/study-01/sub-02/mrs/sub-02_acq-press_svs.sdat',};
 ```
 
 Instead of writing out the full paths explicitly, you can also create a procedure that is tailored to your local file organization, as long as you end up with a `files` cell array containing an element for each file you want to analyze.
@@ -660,8 +662,8 @@ These are an optional input, acquired with the same sequence as the metabolite d
 % (OPTIONAL)
 % Leave empty for GE P-files (.7) - these include water reference data by
 % default.
-files_ref   = {which('exampledata/sdat/sub-01/mrs/sub-01_press-ref/sub-01_PRESS_35_ref.sdat'),...
-               which('exampledata/sdat/sub-02/mrs/sub-02_press-ref/sub-02_PRESS_35_ref.sdat')};
+files_ref   = {which('exampledata/sdat/UnEdited/sub-01/ses-01/mrs/sub-01_ses-01_acq-press_mrsref.sdat'),...
+               which('exampledata/sdat/UnEdited/sub-02/ses-01/mrs/sub-02_ses-01_acq-press_mrsref.sdat')};
 ```
 
 If only lineshape reference data are provided, this signal is also used to calculate water-scaled concentration estimates.
@@ -675,23 +677,23 @@ These are another optional input, and can be used to derive water-scaled concent
 ```octave     
 % Specify water data for quantification (e.g. short-TE water scan)
 % (OPTIONAL)
-files_w     = {which('exampledata/sdat/sub-01/mrs/sub-01_press-ref/sub-01_PRESS_35_ref.sdat'),...
-               which('exampledata/sdat/sub-02/mrs/sub-02_press-ref/sub-02_PRESS_35_ref.sdat')};
+files_w     = {which('exampledata/sdat/MEGA/sub-01/ses-01/mrs/sub-01_ses-01_acq-shortTE_mrsref.sdat'),...
+               which('exampledata/sdat/MEGA/sub-02/ses-01/mrs/sub-02_ses-01_acq-shortTE_mrsref.sdat')};
 ```
 
 ### Structural images
 
 The `files_nii` variable is defined as a cell array of full paths to T1-weighted structural images used for co-registration and segmentation purposes.
 
-**Osprey** requires NIfTI (`.nii`) files to be supplied. For GE files, you may also provide the full path to a directory containing the DICOM folders corresponding to the T1 acquisition.
+**Osprey** requires NIfTI (`.nii` or `.nii.gz`) files to be supplied. For GE files, you may also provide the full path to a directory containing the DICOM folders corresponding to the T1 acquisition.
 
 ```octave
 % Specify T1-weighted structural imaging data
 % (OPTIONAL)
-% Link to single NIfTI (.nii) files for Siemens and Philips data
+% Link to single NIfTI (.nii or .nii.gz) files for Siemens and Philips data
 % Link to DICOM (.dcm) folders for GE data
-files_nii   = {which('exampledata/sdat/sub-01/anat/sub-01_T1w.nii'),...
-               which('exampledata/sdat/sub-02/anat/sub-02_T1w.nii')};
+files_nii   = {which('exampledata/sdat/UnEdited/sub-01/ses-01/anat/sub-01_ses-01_T1w.nii.gz'),...
+               which('exampledata/sdat/UnEdited/sub-02/ses-01/anat/sub-02_ses-01_T1w.nii.gz')};
 ```
 **Osprey** uses **SPM12** functions to load and process structural images. Please refer to the [installation instructions](/01-getting-started/02-installing-osprey/) for information on how to set up SPM12.
 
@@ -705,11 +707,11 @@ It is now also possible to supply Osprey with extrernally segmented images, bypa
         % Link to NIfTI (*.nii or *.nii.gz) files with segmentation results
         % Add supply gray matter, white matter, and CSF as 1 x 3 cell within a
         % cell array  or a single 4D file in the same order supplied as 1 x 1 cell;
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c1' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c2' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c3' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['c1' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c2' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c3' prefix '_T1w.nii.gz'])}};
 
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep '4D' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['4D' prefix '_T1w.nii.gz'])}};
 ```
 
 ### Specifying stat file
@@ -740,7 +742,7 @@ If the output folder does not exist yet, it will be created.
 ```octave
 % Specify output folder
 % (MANDATORY)
-outputFolder = strrep(which('exampledata/sdat/jobSDAT.m'),'jobSDAT.m','derivatives');
+outputFolder = fullfile(data_folder, 'derivatives');
 ```
 
 In the job files in the `example` folder of the **Osprey** repository, the `which` and `strrep` functions ensures that an output folder `derivatives` in the folder where the job file `jobSDAT` resides. When designing your own job file, you will have to provide the full path to your desired output folder.
