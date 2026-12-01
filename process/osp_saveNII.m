@@ -33,7 +33,9 @@ function [MRSCont] = osp_saveNII(MRSCont)
 
 % Set up saving location
 saveDestination = fullfile(MRSCont.outputFolder, 'NIfTIMRS');
-outputFunction = @io_writeniimrs;
+% Spectra with an 'extras' dimension (several scans per dataset) need a
+% NIfTI-MRS label for that dimension
+outputFunction = @(in, outfile, ~, ver) localWrite(in, outfile, ver);
 
 %% Export files
 
@@ -47,7 +49,7 @@ for kk = 1:MRSCont.nDatasets(1)
         
     % Write NIfTI-MRS files depending on sequence type
     % Get the input file name
-    [path,filename,ext]       = fileparts(MRSCont.files{kk});
+    [path,filename,ext]       = fileparts(localDatasetFile(MRSCont.files, kk));
     if strcmp(ext, '.gz')
         % If compressed, remove the .nii part as well
         filename = strrep(filename, '.nii', '');
@@ -104,9 +106,9 @@ for kk = 1:MRSCont.nDatasets(1)
         % Get the input file name. For GE, the water reference is
         % already contained in the P file.
         if strcmpi(MRSCont.vendor, 'GE')
-            [path_ref,filename_ref,ext_ref]   = fileparts(MRSCont.files{kk});
+            [path_ref,filename_ref,ext_ref]   = fileparts(localDatasetFile(MRSCont.files, kk));
         else
-            [path_ref,filename_ref,ext_ref]   = fileparts(MRSCont.files_ref{kk});
+            [path_ref,filename_ref,ext_ref]   = fileparts(localDatasetFile(MRSCont.files_ref, kk));
         end
         if strcmp(ext_ref, '.gz')
             % If compressed, remove the .nii part as well
@@ -131,9 +133,9 @@ for kk = 1:MRSCont.nDatasets(1)
         % Get the input file name. For GE, the water and ecc reference is
         % already contained in the P file.
         if strcmpi(MRSCont.vendor, 'GE')
-            [path_w,filename_w,ext_w]   = fileparts(MRSCont.files{kk});
+            [path_w,filename_w,ext_w]   = fileparts(localDatasetFile(MRSCont.files, kk));
         else
-            [path_w,filename_w,ext_w]   = fileparts(MRSCont.files_w{kk});
+            [path_w,filename_w,ext_w]   = fileparts(localDatasetFile(MRSCont.files_w, kk));
         end
         % For batch analysis, get the last two sub-folders (e.g. site and
         % subject)
@@ -157,4 +159,49 @@ end
 % Set exit flags
 MRSCont.flags.didNIIWrite           = 1;
 
+end
+
+function RF = localWrite(in, outfile, ver)
+% op_takesubspec leaves a singleton dimension where the sub-spectra were,
+% so for multi-scan data (extras) the fids are [t x 1 x extras] while
+% dims.extras still points to dimension 2. Drop the singleton dimension so
+% that dims/sz match the data before writing.
+if isfield(in.dims, 'extras') && in.dims.extras && ~in.dims.subSpecs && ~in.dims.averages && ~in.dims.coils
+    sz = size(in.fids);
+    keep = sz > 1;
+    keep(1) = true;
+    if nnz(keep) == 2 && size(in.fids, in.dims.extras) == 1
+        in.fids  = reshape(in.fids, sz(keep));
+        in.specs = reshape(in.specs, sz(keep));
+        in.dims.extras = 2;
+        in.sz = size(in.fids);
+    end
+end
+RF = io_writeniimrs(in, outfile, localUserDimNames(in), ver);
+end
+
+function names = localUserDimNames(in)
+% NIfTI-MRS labels for the user-defined dimensions present in IN, in the
+% order io_writeniimrs expects them (subSpecs first, then extras).
+names = {};
+if isfield(in.dims, 'subSpecs') && in.dims.subSpecs
+    names{end+1} = 'DIM_EDIT';
+end
+if isfield(in.dims, 'extras') && in.dims.extras
+    names{end+1} = 'DIM_USER_0';
+end
+end
+
+function file = localDatasetFile(list, kk)
+% File of dataset KK. For multiple scans per dataset, OspreyJob stores the
+% file lists as [scans x datasets] cell arrays; the output names are then
+% derived from the first scan.
+if size(list, 1) > 1 && size(list, 2) > 1
+    file = list{1, kk};
+else
+    file = list{kk};
+end
+if iscell(file)
+    file = file{1};
+end
 end
