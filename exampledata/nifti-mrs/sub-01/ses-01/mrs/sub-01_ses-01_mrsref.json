@@ -1,0 +1,12 @@
+{
+  "ResonantNucleus": [
+    "1H"
+  ],
+  "SpectrometerFrequency": 297.219948,
+  "SpectralWidth": 6002.4009603841532,
+  "Manufacturer": "Siemens",
+  "MagneticFieldStrength": 7,
+  "EchoTime": 0.011,
+  "RepetitionTime": 5,
+  "SequenceName": "svs_st"
+}

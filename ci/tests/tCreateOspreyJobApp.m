@@ -56,8 +56,8 @@ classdef tCreateOspreyJobApp < matlab.uitest.TestCase
                 tc.App.addDataset();
                 k = numel(tc.App.Job.datasets);
                 mrs = fullfile(nii, ['sub-' s{1}], 'ses-01', 'mrs');
-                tc.App.setDatasetFile(k, 'metab', fullfile(mrs, ['sub-' s{1} '_ses-01_SVS.nii.gz']));
-                tc.App.setDatasetFile(k, 'ref', fullfile(mrs, ['sub-' s{1} '_ses-01_SVS-ref.nii.gz']));
+                tc.App.setDatasetFile(k, 'metab', fullfile(mrs, ['sub-' s{1} '_ses-01_svs.nii.gz']));
+                tc.App.setDatasetFile(k, 'ref', fullfile(mrs, ['sub-' s{1} '_ses-01_mrsref.nii.gz']));
             end
             tc.verifyEqual({tc.App.Job.datasets.label}, {'sub-01_ses-01', 'sub-02_ses-01'});
             tc.App.setField('outputFolder', fullfile(tc.Tmp, 'out'));

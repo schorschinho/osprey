@@ -72,17 +72,50 @@ classdef tBids2Job < matlab.unittest.TestCase
         end
 
         function exampleNiftiMrs(tc)
-            % NIfTI-MRS example data (_SVS / _SVS-ref naming) are recognized.
+            % NIfTI-MRS example data (_svs / _mrsref naming) are recognized.
             ds = osp_bids2job(fullfile(tc.Root, 'exampledata', 'nifti-mrs'));
             tc.verifyNumElements(ds, 2);
-            tc.verifyTrue(endsWith(ds(2).metab, 'sub-02_ses-01_SVS.nii.gz'));
-            tc.verifyTrue(endsWith(ds(2).ref, 'sub-02_ses-01_SVS-ref.nii.gz'));
+            tc.verifyTrue(endsWith(ds(2).metab, 'sub-02_ses-01_svs.nii.gz'));
+            tc.verifyTrue(endsWith(ds(2).ref, 'sub-02_ses-01_mrsref.nii.gz'));
         end
 
-        function exampleSdatNestedAnat(tc)
-            % Osprey example data keep the T1 in anat/sub-XX/ (not BIDS-
-            % conformant) - it must still be found
-            [ds, rep] = osp_bids2job(fullfile(tc.Root, 'exampledata', 'sdat', 'UnEdited'));
+        function exampleDataAreBidsConformant(tc)
+            % All example datasets with data use the BIDS layout: no nested
+            % anat folders, every dataset has a T1w (except NIfTI-MRS).
+            ex = fullfile(tc.Root, 'exampledata');
+            roots = {fullfile('sdat', 'UnEdited'), fullfile('sdat', 'MEGA'), ...
+                     fullfile('sdat', 'UnEdited_with_MM_data'), fullfile('twix', 'UnEdited'), 'nifti-mrs'};
+            for ii = 1:numel(roots)
+                r = fullfile(ex, roots{ii});
+                tc.verifyTrue(isfile(fullfile(r, 'dataset_description.json')), roots{ii});
+                tc.verifyTrue(isfile(fullfile(r, 'participants.tsv')), roots{ii});
+                [ds, rep] = osp_bids2job(r);
+                tc.verifyNumElements(ds, 2, roots{ii});
+                tc.verifyFalse(any(contains(rep.messages, 'not BIDS-conformant')), roots{ii});
+                if ~strcmp(roots{ii}, 'nifti-mrs')
+                    tc.verifyTrue(all(~cellfun(@isempty, {ds.t1})), roots{ii});
+                end
+            end
+            % MEGA: the short-TE water is picked up as quantification water
+            ds = osp_bids2job(fullfile(ex, 'sdat', 'MEGA'));
+            tc.verifyTrue(all(endsWith({ds.w}, '_acq-shortTE_mrsref.sdat')));
+            % MM data: metabolite-nulled scan and its reference
+            ds = osp_bids2job(fullfile(ex, 'sdat', 'UnEdited_with_MM_data'));
+            tc.verifyTrue(all(endsWith({ds.mm}, '_acq-press_inv-600_svs.SDAT')));
+            tc.verifyTrue(all(endsWith({ds.mm_ref}, '_acq-press_inv-600_mrsref.SDAT')));
+        end
+
+        function nestedAnatIsFound(tc)
+            % Non-BIDS layout with the T1 in anat/sub-XX/ - still found, but
+            % reported as not BIDS-conformant
+            b = fullfile(tc.Tmp, 'nested');
+            for s = {'01', '02'}
+                ses = fullfile(b, ['sub-' s{1}], 'ses-01');
+                tc.touch(fullfile(ses, 'mrs', ['sub-' s{1} '_ses-01_press'], ['sub-' s{1} '_PRESS_35_act.sdat']));
+                tc.touch(fullfile(ses, 'mrs', ['sub-' s{1} '_ses-01_press-ref'], ['sub-' s{1} '_PRESS_35_ref.sdat']));
+                tc.touch(fullfile(ses, 'anat', ['sub-' s{1}], ['sub-' s{1} '_ses-01_T1w.nii.gz']));
+            end
+            [ds, rep] = osp_bids2job(b);
             tc.verifyNumElements(ds, 2);
             tc.verifyTrue(endsWith(ds(1).t1, fullfile('anat', 'sub-01', 'sub-01_ses-01_T1w.nii.gz')));
             tc.verifyTrue(endsWith(ds(2).t1, 'sub-02_ses-01_T1w.nii.gz'));

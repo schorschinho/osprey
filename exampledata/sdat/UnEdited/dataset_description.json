@@ -1,0 +1,13 @@
+{
+  "Name": "Osprey example data: Philips SDAT/SPAR, 3T PRESS TE 35 ms (unedited)",
+  "BIDSVersion": "1.10.0",
+  "DatasetType": "raw",
+  "License": "BSD-3-Clause",
+  "HowToAcknowledge": "Please cite the Osprey paper (Oeltzschner et al., J Neurosci Methods 2020; doi:10.1016/j.jneumeth.2020.108827).",
+  "GeneratedBy": [
+    {
+      "Name": "Osprey",
+      "CodeURL": "https://github.com/schorschinho/osprey"
+    }
+  ]
+}

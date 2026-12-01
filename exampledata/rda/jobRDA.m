@@ -158,7 +158,6 @@ opts.exportParams.path      = '';               % Replace with string for the pa
 %   Simultaneous multi-transient linear-combination modeling of MRS data improves uncertainty estimation. 
 %   Magn Reson Med. 2024 Sep;92(3):916-925. doi: 10.1002/mrm.30110
 opts.fit.method             = 'Osprey_gLCM';    % OPTIONS:    - 'Osprey_gLCM' (default)
-                                                %             - 'Osprey' (old model)
                                                 %             - 'LCModel'
 
 %%% ----- Osprey gLCM FITTING OPTIONS ----
@@ -167,14 +166,12 @@ opts.fit.method             = 'Osprey_gLCM';    % OPTIONS:    - 'Osprey_gLCM' (d
 % This also overwrites the Osprey fitting settings described in the
 % section above! For multiple sub-spectra include the matching model
 % procedure json files for each spectrum.
-opts.fit.ModelProcedure.metab   = {which(fullfile('Osprey_gLCM','fitClass','model-procedures','defaults','3Step_Spline_invivo_MEGA-PRESS-off_Reg_Optim_Full_soft_constraint.json')),...
-                                   which(fullfile('Osprey_gLCM','fitClass','model-procedures','defaults','3Step_Spline_invivo_MEGA-PRESS-diff1_Reg_Optim_Full_soft_constraint.json'))};
+opts.fit.ModelProcedure.metab   = {which(fullfile('Osprey_gLCM','fitClass','model-procedures','defaults','3Step_Spline_invivo_Reg_Optim_Full_soft_constraint.json'))};
 opts.fit.ModelProcedure.ref     = {which(fullfile('Osprey_gLCM','fitClass','model-procedures','defaults','1Step_water.json'))};
-opts.fit.ModelProcedure.w       = {which(fullfile('Osprey_gLCM','fitClass','model-procedures','defaults','1Step_water.json'))};
 
 % Optional: In case the automatic basisset picker is not working you can manually
 % select the path to the basis set in the osprey/fit/basis, i.e.:
-% opts.fit.basisSetFile = 'osprey/fit/basis/3T/philips/mega/press/gaba68/basis_philips_megapress_gaba68.mat';
+% opts.fit.basisSetFile = 'osprey/fit/basissets/3T/siemens/unedited/press/30/basis_siemens_press30.mat';
 
 % Optional: Deface the strucutral images in the Coreg/Seg figures for HIPAA
 % compliance 
@@ -216,18 +213,20 @@ for kk = 1:length(subs)
     sess        = sess([sess.isdir]);
     sess        = sess(contains({sess.name},'ses'));
     for ll = 1:length(sess)
+        % BIDS folders and file-name prefix of this subject/session
+        mrs_dir  = fullfile(sess(ll).folder, sess(ll).name, 'mrs');
+        anat_dir = fullfile(sess(ll).folder, sess(ll).name, 'anat');
+        prefix   = [subs(kk).name '_' sess(ll).name];   % e.g. 'sub-01_ses-01'
                 
         % Specify metabolite data
         % (MANDATORY)
-        dir_metabolite    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press' filesep '*.rda']);
-        files(counter)      = {[dir_metabolite(end).folder filesep dir_metabolite(end).name]};
+        files(counter)      = {fullfile(mrs_dir, [prefix '_acq-press_svs.rda'])};
         
         % Specify water reference data for eddy-current correction (same sequence as metabolite data!)
         % (OPTIONAL)
         % Leave empty for GE P-files (.7) - these include water reference data by
         % default.
-        dir_ref    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press-ref' filesep '*.rda']);
-        files_ref(counter)  = {[dir_ref(end).folder filesep dir_ref(end).name]};
+        files_ref(counter)  = {fullfile(mrs_dir, [prefix '_acq-press_mrsref.rda'])};
         
         % Specify water data for quantification (e.g. short-TE water scan)
         % (OPTIONAL)
@@ -247,11 +246,11 @@ for kk = 1:length(subs)
         % Link to NIfTI (*.nii or *.nii.gz) files with segmentation results
         % Add supply gray matter, white matter, and CSF as 1 x 3 cell within a
         % cell array  or a single 4D file in the same order supplied as 1 x 1 cell;
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c1' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c2' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c3' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['c1' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c2' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c3' prefix '_T1w.nii.gz'])}};
 
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep '4D' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['4D' prefix '_T1w.nii.gz'])}};
 
         counter             = counter + 1;
     end
