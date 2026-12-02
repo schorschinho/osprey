@@ -249,6 +249,34 @@ classdef tBids2Job < matlab.unittest.TestCase
             tc.verifyEqual(S.age, [30; 30; 30; 30; 40; 40; 40; 40]);
         end
 
+        function bidsAppRelativePathsBecomeAbsolute(tc)
+            % Relative bids_dir / output_dir: all job paths are absolute.
+            b = tc.multiEchoTree('perVoi');
+            [parent, name] = fileparts(b);
+            tc.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(parent));
+            jobs = OspreyBIDSApp(fullfile('.', name), fullfile(name, '..', 'derivRel'), 'group', 'statFile', 'on');
+            isAbs = @(p) startsWith(p, {'/', '\'}) || ~isempty(regexp(p, '^[A-Za-z]:[\\/]', 'once'));
+            for ii = 1:numel(jobs)
+                tc.verifyTrue(isAbs(jobs{ii}), jobs{ii});
+                s = jsondecode(fileread(jobs{ii}));
+                f = fieldnames(s);
+                f = f(startsWith(f, 'files'));
+                tc.verifyTrue(any(strcmp(f, 'files_nii')));
+                files = {};
+                for ff = 1:numel(f)
+                    files = [files; cellstr(s.(f{ff}))]; %#ok<AGROW>
+                end
+                tc.verifyTrue(all(cellfun(@isfile, files)));
+                paths = [files; {s.outputFolder}; {s.file_stat}];
+                for pp = 1:numel(paths)
+                    tc.verifyTrue(isAbs(paths{pp}), paths{pp});
+                    tc.verifyFalse(contains(paths{pp}, [filesep '..' filesep]), paths{pp});
+                    tc.verifyFalse(contains(paths{pp}, [filesep '.' filesep]), paths{pp});
+                end
+            end
+            tc.verifyTrue(startsWith(jobs{1}, osp_jobAbsPath(fullfile(tc.Tmp, 'derivRel'))));
+        end
+
         function bidsAppParticipantLevelWithConfig(tc)
             % Participant-level jobs apply a partial JSON configuration.
             cfg = fullfile(tc.Tmp, 'cfg.json');

@@ -84,11 +84,16 @@ if ischar(opt.statFile) || isstring(opt.statFile)
 end
 opt.statFile = logical(opt.statFile);
 
-bids_dir = char(bids_dir);
+% Absolute paths, so that the job files do not depend on the current folder
+bids_dir = osp_jobAbsPath(bids_dir);
 if isempty(output_dir)
     output_dir = fullfile(bids_dir, 'derivatives', 'osprey');
 end
 output_dir = char(output_dir);
+if ~isfolder(output_dir)
+    mkdir(output_dir);   % create first, so that '..' etc. can be resolved
+end
+output_dir = osp_jobAbsPath(output_dir);
 analysis_level = lower(char(analysis_level));
 if ~any(strcmp(analysis_level, {'participant', 'group'}))
     error('OspreyBIDSApp:level', 'analysis_level must be ''participant'' or ''group''.');

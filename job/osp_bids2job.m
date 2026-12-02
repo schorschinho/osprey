@@ -91,6 +91,9 @@ bidsDir = char(bidsDir);
 if ~isfolder(bidsDir)
     error('osp_bids2job:noDir', 'BIDS directory not found: %s', bidsDir);
 end
+% Use the absolute path so that all file entries of the job are absolute
+% (dir() returns absolute folders, e.g. for the T1w image)
+bidsDir = osp_jobAbsPath(bidsDir);
 partLabels = stripPrefix(cellstr(opt.participant_label), 'sub-');
 sesLabels  = stripPrefix(cellstr(opt.session_label), 'ses-');
 rules      = defaultRules(opt.rules);
