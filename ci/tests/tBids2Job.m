@@ -34,6 +34,38 @@ classdef tBids2Job < matlab.unittest.TestCase
             if nargin > 2, fwrite(fid, content); end
             fclose(fid);
         end
+
+        function b = multiEchoTree(tc, refLayout)
+            % Stub BIDS tree: 2 subjects, 4 regions (voi-) x 2 echo times
+            % (echo-1: TE 35 ms, echo-2: TE 80 ms), one T1w per session.
+            % refLayout 'perEcho': one reference per region and echo;
+            % 'perVoi': one reference (TE 35 ms) per region.
+            b = fullfile(tc.Tmp, ['multiecho_' refLayout]);
+            te = [0.035 0.080];
+            for s = {'01', '02'}
+                pre = ['sub-' s{1} '_ses-01_'];
+                mrs = fullfile(b, ['sub-' s{1}], 'ses-01', 'mrs');
+                for v = {'pcc', 'acc', 'dlpfc', 'occ'}
+                    for e = 1:2
+                        f = fullfile(mrs, sprintf('%svoi-%s_echo-%d_svs', pre, v{1}, e));
+                        tc.touch([f '.sdat']);
+                        tc.touch([f '.json'], sprintf('{"EchoTime": %g}', te(e)));
+                        if strcmp(refLayout, 'perEcho')
+                            f = fullfile(mrs, sprintf('%svoi-%s_echo-%d_mrsref', pre, v{1}, e));
+                            tc.touch([f '.sdat']);
+                            tc.touch([f '.json'], sprintf('{"EchoTime": %g}', te(e)));
+                        end
+                    end
+                    if strcmp(refLayout, 'perVoi')
+                        f = fullfile(mrs, sprintf('%svoi-%s_mrsref', pre, v{1}));
+                        tc.touch([f '.sdat']);
+                        tc.touch([f '.json'], sprintf('{"EchoTime": %g}', te(1)));
+                    end
+                end
+                tc.touch(fullfile(b, ['sub-' s{1}], 'ses-01', 'anat', [pre 'T1w.nii.gz']));
+            end
+            tc.touch(fullfile(b, 'participants.tsv'), sprintf('participant_id\tage\nsub-01\t30\nsub-02\t40\n'));
+        end
     end
 
     methods (Test)
@@ -149,6 +181,72 @@ classdef tBids2Job < matlab.unittest.TestCase
             end
             s = jsondecode(fileread(jobs{contains(jobs, 'megapress')}));
             tc.verifyEqual(s.seqType, 'MEGA');
+        end
+
+        function multiEchoMultiVoi(tc)
+            % One dataset per region and echo; echo- separates jobs, voi-
+            % does not. echo-2 gets the echo-1 reference as short-TE water.
+            [ds, rep] = osp_bids2job(tc.multiEchoTree('perEcho'));
+            tc.verifyNumElements(ds, 16);
+            tc.verifyEqual(unique(rep.acqKey), {'echo-1', 'echo-2'});
+            tc.verifyEqual(rep.echoTime(strcmp(rep.acqKey, 'echo-2')), repmat(0.080, 1, 8), 'AbsTol', 1e-9);
+            for ii = 1:numel(ds)
+                key = rep.datasetKey{ii};                  % e.g. 'voi-pcc_echo-2'
+                tc.verifyTrue(endsWith(ds(ii).metab, [key '_svs.sdat']), ds(ii).label);
+                tc.verifyTrue(endsWith(ds(ii).ref, [key '_mrsref.sdat']), ds(ii).label);
+                tc.verifyTrue(endsWith(ds(ii).t1, ['sub-' ds(ii).sub '_ses-01_T1w.nii.gz']), ds(ii).label);
+                if endsWith(key, 'echo-2')
+                    tc.verifyTrue(endsWith(ds(ii).w, [strrep(key, 'echo-2', 'echo-1') '_mrsref.sdat']), ds(ii).label);
+                else
+                    tc.verifyEmpty(ds(ii).w, ds(ii).label);
+                end
+            end
+            tc.verifyEmpty(rep.unmatched);
+            % 'acq' filter also matches the dataset key
+            tc.verifyNumElements(osp_bids2job(tc.multiEchoTree('perEcho'), 'acq', 'voi-pcc'), 4);
+        end
+
+        function shortTEWaterOff(tc)
+            % Without the short-TE water option, no reference becomes files_w.
+            ds = osp_bids2job(tc.multiEchoTree('perEcho'), 'shortTEWater', 'off');
+            tc.verifyNumElements(ds, 16);
+            tc.verifyTrue(all(cellfun(@isempty, {ds.w})));
+            tc.verifyTrue(all(~cellfun(@isempty, {ds.ref})));
+        end
+
+        function perVoiReference(tc)
+            % A reference without echo- is attached to both echoes of its region.
+            [ds, rep] = osp_bids2job(tc.multiEchoTree('perVoi'));
+            tc.verifyNumElements(ds, 16);
+            for ii = 1:numel(ds)
+                voi = regexp(rep.datasetKey{ii}, 'voi-[a-z]+', 'match', 'once');
+                tc.verifyTrue(endsWith(ds(ii).ref, [voi '_mrsref.sdat']), ds(ii).label);
+            end
+            tc.verifyTrue(all(cellfun(@isempty, {ds.w})));
+            tc.verifyEmpty(rep.messages);
+        end
+
+        function bidsAppSplitsByEcho(tc)
+            % Group-level BIDS app: one job per echo with all regions.
+            out = fullfile(tc.Tmp, 'deriv');
+            jobs = OspreyBIDSApp(tc.multiEchoTree('perEcho'), out, 'group');
+            tc.verifyNumElements(jobs, 2);
+            tc.verifyTrue(endsWith(jobs{1}, fullfile('echo-1', 'OspreyJob_echo_1.json')));
+            tc.verifyTrue(endsWith(jobs{2}, fullfile('echo-2', 'OspreyJob_echo_2.json')));
+            for ii = 1:2
+                s = jsondecode(fileread(jobs{ii}));
+                tc.verifyNumElements(s.files, 8);
+                tc.verifyNumElements(s.files_nii, 8);
+                tc.verifyEqual(isfield(s, 'files_w') && ~isempty(s.files_w), ii == 2);
+                % no statistics file unless requested (not part of BIDS)
+                tc.verifyTrue(~isfield(s, 'file_stat') || isempty(s.file_stat));
+            end
+            tc.verifyEmpty(dir(fullfile(out, '**', '*_stat.csv')));
+            % on request: one row per dataset of the job
+            jobs = OspreyBIDSApp(tc.multiEchoTree('perEcho'), out, 'group', 'statFile', 'on');
+            s = jsondecode(fileread(jobs{2}));
+            S = readtable(s.file_stat);
+            tc.verifyEqual(S.age, [30; 30; 30; 30; 40; 40; 40; 40]);
         end
 
         function bidsAppParticipantLevelWithConfig(tc)

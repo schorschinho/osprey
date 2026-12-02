@@ -235,14 +235,16 @@ classdef CreateOspreyJob < handle
                 return
             end
             if interactive
-                [sel, mode] = app.bidsSelectionDialog(ds, rep);
+                [sel, mode, makeStat] = app.bidsSelectionDialog(ds, rep);
             else
                 keys = rep.acqKey;
                 sel  = strcmp(keys, keys{1});
                 mode = 'replace';
+                makeStat = false;
             end
             if ~any(sel) || strcmp(mode, 'cancel'), return, end
             ds  = ds(sel);
+            selKeys = rep.datasetKey(sel);
             seq = unique(rep.seqType(sel));
             if strcmp(mode, 'replace')
                 app.Job.datasets = ds;
@@ -263,9 +265,14 @@ classdef CreateOspreyJob < handle
             if isempty(app.Job.outputFolder)
                 app.Job.outputFolder = fullfile(folder, 'derivatives', 'osprey');
             end
-            if isempty(app.Job.file_stat) && ~isempty(rep.participants) && numel(ds) > 1
+            if makeStat && strcmp(mode, 'replace') && ~isempty(rep.participants) && numel(ds) > 1
+                % statistics file (not part of BIDS) only on request; re-scan
+                % exactly the selected participants and acquisitions
                 statFile = fullfile(app.Job.outputFolder, [app.Job.jobName '_stat.csv']);
-                [~, rep2] = osp_bids2job(folder, 'participant_label', unique({ds.sub}), 'statFile', statFile);
+                keyRe = ['^(' strjoin(cellfun(@(k) regexptranslate('escape', k), unique(selKeys), ...
+                    'UniformOutput', false), '|') ')$'];
+                [~, rep2] = osp_bids2job(folder, 'participant_label', unique({ds.sub}), 'acq', keyRe, ...
+                    'statFile', statFile);
                 if ~isempty(rep2.statFile)
                     app.Job.file_stat = rep2.statFile;
                 end
@@ -885,7 +892,7 @@ classdef CreateOspreyJob < handle
             [g, p] = app.card(body, 'Statistics & covariates', ...
                 ['Optional .csv file with one row per dataset (in dataset order). Each column starts with the measure name; ' ...
                  'use a column ''group'' with integers 1..N to define groups for the Overview statistics. ' ...
-                 'Created automatically from participants.tsv when importing BIDS data.'], 1, 2);
+                 'Can be created from participants.tsv when importing BIDS data (option in the import dialog).'], 1, 2);
             app.addCardRow(body, p);
             app.bindPath(g, 1, 'file_stat', 'file_stat', 'file', {'*.csv', 'CSV files (*.csv)'});
         end
@@ -1733,11 +1740,13 @@ classdef CreateOspreyJob < handle
             delete(app.Fig);
         end
 
-        function [sel, mode] = bidsSelectionDialog(app, ds, rep)
-            % Modal dialog to select the datasets to import
+        function [sel, mode, makeStat] = bidsSelectionDialog(app, ds, rep)
+            % Modal dialog to select the datasets to import. MAKESTAT is true
+            % if a statistics file should be created from participants.tsv.
             n = numel(ds);
             sel = false(1, n);
             mode = 'cancel';
+            makeStat = false;
             d = uifigure('Name', 'Import BIDS datasets', 'Position', centeredPosition(1000, 520), 'WindowStyle', 'modal', 'Color', app.C.bg);
             g = uigridlayout(d, [4 1], 'RowHeight', {24, '1x', 'fit', 40}, 'Padding', 16, 'BackgroundColor', app.C.bg);
             uilabel(g, 'Text', sprintf('Found %d dataset(s). Select the datasets to import (all datasets of a job must share the same sequence).', n), ...
@@ -1759,7 +1768,9 @@ classdef CreateOspreyJob < handle
             bg = uigridlayout(g, [1 6], 'ColumnWidth', {120, 120, '1x', 120, 120, 100}, 'Padding', 0, 'BackgroundColor', app.C.bg);
             uibutton(bg, 'Text', 'Select all', 'ButtonPushedFcn', @(~, ~) setCol(true));
             uibutton(bg, 'Text', 'Select none', 'ButtonPushedFcn', @(~, ~) setCol(false));
-            uilabel(bg, 'Text', '');
+            cbStat = uicheckbox(bg, 'Text', 'Create stat.csv from participants.tsv', 'Value', false, ...
+                'Enable', matlab.lang.OnOffSwitchState(~isempty(rep.participants)), ...
+                'Tooltip', 'Not part of BIDS. Used by the Overview group statistics (job.file_stat); replace mode only.');
             uibutton(bg, 'Text', 'Append', 'ButtonPushedFcn', @(~, ~) finish('append'));
             uibutton(bg, 'Text', 'Replace datasets', 'FontWeight', 'bold', 'BackgroundColor', app.C.amber, ...
                 'ButtonPushedFcn', @(~, ~) finish('replace'));
@@ -1775,6 +1786,7 @@ classdef CreateOspreyJob < handle
                 mode = m;
                 % logical row vector of the ticked "Import" rows
                 sel  = cell2mat(t.Data(:, 1))';
+                makeStat = cbStat.Value;
                 uiresume(d);
                 delete(d);
             end

@@ -840,7 +840,11 @@ myStudy/
 - `_mm`, `_metnull` and `inv-` files are metabolite-nulled data.
 - `anat/*_T1w.nii[.gz]` is the structural image.
 
-If there are several water references and none is marked as short-TE water, the one with the shortest `EchoTime` in its JSON sidecar is used as short-TE water. Different acquisitions in a session, such as PRESS and MEGA-PRESS, become separate datasets. Data stored in sub-folders, such as `mrs/sub-01_press/` with an `.sdat` file, or DICOM folders, are supported too. If `participants.tsv` exists, a statistics file for `file_stat` can be generated from it.
+Every metabolite scan becomes one dataset. Water references, short-TE water and MM scans are attached to the metabolite scans whose BIDS entities they match. For example, `voi-pcc_echo-2_mrsref` belongs to `voi-pcc_echo-2_svs`, `voi-pcc_mrsref` belongs to both echoes of `voi-pcc`, and `acq-shortTE_mrsref` belongs to every scan of the session.
+
+If no file is marked as short-TE water, the matching water reference with the shortest `EchoTime` in its JSON sidecar is used as short-TE water. It can also come from another `echo-` of the same region. It is only used if its echo time is shorter than that of the scan's own water reference. To switch this off, pass `'shortTEWater', 'off'` to `osp_bids2job` or `OspreyBIDSApp`.
+
+`OspreyBIDSApp` creates one job per acquisition. Different `acq-` labels (such as PRESS and MEGA-PRESS) and different echo times (`echo-1`, `echo-2`) are never mixed in one job, because they need different basis sets. Different regions (`voi-`) and runs (`run-`) of one acquisition are datasets of the same job. `OspreyBIDSApp` warns if the `EchoTime` sidecars within one job differ. Data stored in sub-folders, such as `mrs/sub-01_press/` with an `.sdat` file, or DICOM folders, are supported too. If `participants.tsv` exists, a statistics file for `file_stat` can be generated from it. This file is not part of BIDS, so it is only created on request: tick *Create stat.csv from participants.tsv* in the import dialog, or pass `'statFile', 'on'` to `OspreyBIDSApp`.
 
 In the app, use **Import BIDS…** and select the datasets you want to use. On the command line, or in a compiled or containerized setting, use the BIDS-App style entry point:
 

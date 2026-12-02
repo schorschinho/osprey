@@ -18,7 +18,10 @@ function [jobFiles, MRSCont] = OspreyBIDSApp(bids_dir, output_dir, analysis_leve
 %                        OspreyOverview), or
 %                        'participant': one job per participant.
 %                        In both cases, different MRS acquisitions (e.g.
-%                        PRESS and MEGA-PRESS) yield separate jobs.
+%                        PRESS and MEGA-PRESS, or echo-1 and echo-2)
+%                        yield separate jobs. Scans of different regions
+%                        (voi-) or runs (run-) of one acquisition are
+%                        datasets of the same job.
 %
 %   Name-Value options:
 %       'participant_label' : cellstr of participants (with/without 'sub-')
@@ -35,6 +38,13 @@ function [jobFiles, MRSCont] = OspreyBIDSApp(bids_dir, output_dir, analysis_leve
 %       'run'               : true to run Osprey on the created jobs
 %                             (default false)
 %       'rules'             : classification rules passed to osp_bids2job
+%       'shortTEWater'      : 'on' (default) or 'off': use the water
+%                             reference with the shortest echo time as
+%                             short-TE water (files_w), see osp_bids2job
+%       'statFile'          : 'off' (default) or 'on': write a statistics
+%                             file <job>_stat.csv (job.file_stat, used by
+%                             the Overview group statistics) from
+%                             participants.tsv. Not part of BIDS.
 %
 %   OUTPUTS:
 %       jobFiles = cellstr of created JSON job files
@@ -62,11 +72,17 @@ p.addParameter('editTarget', {});
 p.addParameter('jobName', 'OspreyJob');
 p.addParameter('run', false);
 p.addParameter('rules', struct);
+p.addParameter('shortTEWater', 'on');
+p.addParameter('statFile', 'off');
 p.parse(varargin{:});
 opt = p.Results;
 if ischar(opt.run) || isstring(opt.run)   % e.g. from a compiled command line
     opt.run = any(strcmpi(char(opt.run), {'1', 'true', 'yes'}));
 end
+if ischar(opt.statFile) || isstring(opt.statFile)
+    opt.statFile = any(strcmpi(char(opt.statFile), {'on', '1', 'true', 'yes'}));
+end
+opt.statFile = logical(opt.statFile);
 
 bids_dir = char(bids_dir);
 if isempty(output_dir)
@@ -80,7 +96,8 @@ end
 
 %%% 1. Scan the BIDS dataset
 [datasets, report] = osp_bids2job(bids_dir, 'participant_label', opt.participant_label, ...
-    'session_label', opt.session_label, 'acq', opt.acq, 'rules', opt.rules);
+    'session_label', opt.session_label, 'acq', opt.acq, 'rules', opt.rules, ...
+    'shortTEWater', opt.shortTEWater);
 for mm = 1:numel(report.messages)
     fprintf('[OspreyBIDSApp] %s\n', report.messages{mm});
 end
@@ -164,12 +181,21 @@ for kk = 1:numel(uKeys)
         job.jobName      = name;
         job.outputFolder = outDir;
 
-        % Statistics file from participants.tsv
-        if isempty(job.file_stat) && ~isempty(report.participants)
+        % Echo times must not be mixed within one job (different basis sets)
+        te = report.echoTime(groups{gg});
+        te = unique(round(te(~isnan(te)) * 1e4));   % 0.1 ms resolution
+        if numel(te) > 1
+            fprintf('[OspreyBIDSApp] WARNING (%s): the metabolite scans have different echo times (%s ms).\n', ...
+                name, strjoin(compose('%g', te / 10), ', '));
+        end
+
+        % Statistics file from participants.tsv (only on request: not BIDS)
+        if opt.statFile && isempty(job.file_stat) && ~isempty(report.participants)
             % re-scan only this job's participants/acquisition (exact key match) to write its stat file
+            keyRe = ['^' regexptranslate('escape', report.acqKey{sel(1)}) '$'];
             [~, rep2] = osp_bids2job(bids_dir, 'participant_label', {job.datasets.sub}, ...
-                'session_label', opt.session_label, 'acq', ['^' regexptranslate('escape', uKeys{kk}) '$'], ...
-                'rules', opt.rules, 'statFile', fullfile(outDir, [name '_stat.csv']));
+                'session_label', opt.session_label, 'acq', keyRe, 'rules', opt.rules, ...
+                'shortTEWater', opt.shortTEWater, 'statFile', fullfile(outDir, [name '_stat.csv']));
             if ~isempty(rep2.statFile) && numel(job.datasets) > 1
                 job.file_stat = rep2.statFile;
             elseif ~isempty(rep2.statFile)
