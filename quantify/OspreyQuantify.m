@@ -207,7 +207,10 @@ else
                     for mm = 1 : BasisSetsFitted
                         if ~isempty(MRSCont.quantify.names.metab{mm,ss,ex})
                                 MRSCont.quantify.amplMets{mm,kk,ss,ex,ms}.metab = MRSCont.fit.results.metab{mm,kk,ss,ex,ms}.Model{MRSCont.fit.results.metab{mm,kk,ss,ex,ms}.step}.parsOut.metAmpl(1,:)';
-                                MRSCont.quantify.CRLB{mm,kk,ss,ex,ms}.metab = table2array(MRSCont.fit.results.metab{mm,kk,ss,ex,ms}.Model{MRSCont.fit.results.metab{mm,kk,ss,ex,ms}.step}.CRLB)';
+                                % Keep the CRLB table for now - it is aligned to
+                                % the metabolite names (incl. combinations) by
+                                % name after addMetabComb (see below)
+                                CRLBtables{mm,kk,ss,ex,ms} = MRSCont.fit.results.metab{mm,kk,ss,ex,ms}.Model{MRSCont.fit.results.metab{mm,kk,ss,ex,ms}.step}.CRLB;
                         end
                     end
                 end
@@ -236,9 +239,33 @@ if strcmp(MRSCont.opts.fit.method, 'LCModel')
             end
         end
     end
+    % LCModel computes Lac+ itself (CHCOMB 'Lac+MM14', see
+    % osp_fitInitialise); rename it, or drop it where it is not meaningful
+    MRSCont = handleLCModelLacPlus(MRSCont,SubSpectraFitted);
 end
 
 MRSCont = addMetabComb(MRSCont,SubSpectraFitted,BasisSetsFitted,ExperimentsFitted,ModelsFitted);
+
+% Align the gLCM CRLBs with the final metabolite names by name. The fit
+% object appends metabolite combinations to its CRLB table in its own
+% order, which differs from the order addMetabComb uses, so a positional
+% mapping would mislabel the combined CRLBs (e.g. Glx/tCho/tCr).
+if strcmp(MRSCont.opts.fit.method, 'Osprey_gLCM')
+    for ms = 1 : ModelsFitted
+        for ex = 1 : ExperimentsFitted
+            for ss = 1 : SubSpectraFitted
+                for kk = 1:MRSCont.nDatasets(1)
+                    for mm = 1 : BasisSetsFitted
+                        if ~isempty(MRSCont.quantify.names.metab{mm,ss,ex})
+                            MRSCont.quantify.CRLB{mm,kk,ss,ex,ms}.metab = alignCRLBToNames(CRLBtables{mm,kk,ss,ex,ms}, MRSCont.quantify.names.metab{mm,ss,ex,ms});
+                        end
+                    end
+                end
+            end
+        end
+    end
+    clear CRLBtables
+end
 
 %% Process dynamic fitting
 % For now this is only including amplitude results
@@ -654,20 +681,22 @@ function MRSCont = addMetabComb(MRSCont,SubSpectraFitted,BasisSetsFitted,Experim
                     end
                 end
             end
-            %Lac+MM14
+            %Lac+MM14 - only in Lac-co-editing difference spectra (e.g.
+            %GSH-edited MEGA diff1, GABA/GSH HERMES/HERCULES diff2). Also
+            %reported if only one of Lac / MM14 is in the model.
             for ex = 1 : ExperimentsFitted
                 for ss = 1 : SubSpectraFitted
                     for mm = 1: BasisSetsFitted
                         for ms = 1 : ModelsFitted
                             idx_1 = find(strcmp(MRSCont.quantify.names.metab{mm,ss,ex,ms},'Lac'));
                             idx_2 = find(strcmp(MRSCont.quantify.names.metab{mm,ss,ex,ms},'MM14'));
-                            if  ~isempty(idx_1) && ~isempty(idx_2)
+                            if  (~isempty(idx_1) || ~isempty(idx_2)) && isLacPlusSubSpectrum(MRSCont,mm,ss,ex,ms)
                                 idx_3 = find(strcmp(MRSCont.quantify.names.metab{mm,ss,ex,ms},'LacPlus'));
                                 if isempty(idx_3)
                                     MRSCont.quantify.names.metab{mm,ss,ex,ms}{length(MRSCont.quantify.names.metab{mm,ss,ex,ms})+1} = 'LacPlus';
                                 end
                                 idx_Lacplus = find(strcmp(MRSCont.quantify.names.metab{mm,ss,ex,ms},'LacPlus'));
-                                Lacplus = MRSCont.quantify.amplMets{mm,kk,ss,ex,ms}.metab(idx_1,:) + MRSCont.quantify.amplMets{mm,kk,ss,ex,ms}.metab(idx_2,:);
+                                Lacplus = sum(MRSCont.quantify.amplMets{mm,kk,ss,ex,ms}.metab([idx_1 idx_2],:),1);
                                 MRSCont.quantify.amplMets{mm,kk,ss,ex,ms}.metab(idx_Lacplus,:) = Lacplus;
                             end
                         end
@@ -744,6 +773,100 @@ function MRSCont = addMetabComb(MRSCont,SubSpectraFitted,BasisSetsFitted,Experim
         end
     end
 end
+%%% Decide whether Lac+ is meaningful for a fitted subspectrum %%%
+function tf = isLacPlusSubSpectrum(MRSCont,mm,ss,ex,ms)
+    tf = false;
+    if ~(MRSCont.flags.isMEGA || MRSCont.flags.isHERMES || MRSCont.flags.isHERCULES)
+        return
+    end
+    if ~isfield(MRSCont.quantify.names, 'SubSpectra')
+        return
+    end
+    try
+        specName = MRSCont.quantify.names.SubSpectra{mm,ss,ex,ms};
+    catch
+        return
+    end
+    if isfield(MRSCont.opts, 'editTarget')
+        tf = osp_isLacPlusSpectrum(specName, MRSCont.opts.editTarget);
+    end
+end
+
+%%% Rename or drop the LCModel Lac+MM14 combination %%%
+function MRSCont = handleLCModelLacPlus(MRSCont,SubSpectraFitted)
+    % LCModel reports the CHCOMB 'Lac+MM14' as 'Lac_MM14' (readLCMFitParams
+    % replaces '+' with '_'). In Lac-co-editing difference spectra it is
+    % renamed to LacPlus; if LCModel did not report the combination, Lac+
+    % is built from whichever of Lac / MM14 was fit (CRLB taken over if
+    % there is a single component, NaN otherwise). Elsewhere it is dropped.
+    if iscell(MRSCont.fit.results) % DualVoxel - not handled
+        return
+    end
+    for ss = 1 : SubSpectraFitted
+        names = MRSCont.quantify.names.metab{1,ss};
+        idx = strcmp(names, 'Lac_MM14') | strcmp(names, 'LacPlus'); % LacPlus if already renamed upstream
+        if nnz(idx) > 1 % keep only the first occurrence
+            dup = find(idx); dup(1) = [];
+            MRSCont.quantify.names.metab{1,ss}(dup) = [];
+            for kk = 1:MRSCont.nDatasets(1)
+                MRSCont.quantify.amplMets{1,kk,ss}.metab(dup) = [];
+                MRSCont.quantify.CRLB{1,kk,ss}.metab(dup) = [];
+            end
+            names = MRSCont.quantify.names.metab{1,ss};
+            idx = strcmp(names, 'Lac_MM14') | strcmp(names, 'LacPlus');
+        end
+        if isLacPlusSubSpectrum(MRSCont,1,ss,1,1)
+            if any(idx)
+                MRSCont.quantify.names.metab{1,ss}{idx} = 'LacPlus';
+            else
+                idx_comp = find(ismember(names, {'Lac','MM14'}));
+                if isempty(idx_comp)
+                    continue
+                end
+                MRSCont.quantify.names.metab{1,ss}{end+1} = 'LacPlus';
+                for kk = 1:MRSCont.nDatasets(1)
+                    ampl = MRSCont.quantify.amplMets{1,kk,ss}.metab;
+                    MRSCont.quantify.amplMets{1,kk,ss}.metab(end+1) = sum(ampl(idx_comp));
+                    crlb = MRSCont.quantify.CRLB{1,kk,ss}.metab;
+                    if isscalar(idx_comp)
+                        MRSCont.quantify.CRLB{1,kk,ss}.metab(end+1) = crlb(idx_comp);
+                    else
+                        MRSCont.quantify.CRLB{1,kk,ss}.metab(end+1) = NaN;
+                    end
+                end
+            end
+        elseif any(idx)
+            MRSCont.quantify.names.metab{1,ss}(idx) = [];
+            for kk = 1:MRSCont.nDatasets(1)
+                MRSCont.quantify.amplMets{1,kk,ss}.metab(idx) = [];
+                MRSCont.quantify.CRLB{1,kk,ss}.metab(idx) = [];
+            end
+        end
+    end
+end
+
+%%% Map a gLCM CRLB table onto a list of metabolite names %%%
+function crlb = alignCRLBToNames(CRLBtable, names)
+    % Returns a [numel(names) x nRows] array (same layout as
+    % table2array(CRLBtable)'), with NaN for names without a CRLB.
+    vals    = table2array(CRLBtable);
+    tblNames = CRLBtable.Properties.VariableNames;
+    crlb    = NaN(numel(names), size(vals,1));
+    % Quantify names vs. FitObject CRLB names for the combinations
+    aliases = struct('GABAplus', {{'GABA+','GABA_'}}, ...
+                     'LacPlus',  {{'Lac+','Lac_'}});
+    for nn = 1:numel(names)
+        candidates = names(nn);
+        if isfield(aliases, names{nn})
+            candidates = [candidates aliases.(names{nn})]; %#ok<AGROW>
+        end
+        idx = find(ismember(tblNames, candidates), 1);
+        if ~isempty(idx)
+            crlb(nn,:) = vals(:,idx)';
+        end
+    end
+end
+
 %%% /Calculate ratios to totale creatine %%%
 %%%%%%%%%%%% BELOW ARE THE QUANTIFICATION FUNCTIONS %%%%%%%%%%%%
 

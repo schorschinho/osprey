@@ -624,7 +624,20 @@ switch MRSCont.opts.fit.method
                             end
                             LCMparam = osp_editControlParameters(LCMparam, 'namrel', '''NAA+NAAG''');
                     end
-                    
+                    % Lac+ (Lac + co-edited MM14) for Lac-co-editing
+                    % difference spectra (e.g. GSH-edited MEGA diff1)
+                    if osp_isLacPlusSpectrum('diff1', MRSCont.opts.editTarget)
+                        if isfield(LCMparam, 'chcomb')
+                            chcomb = LCMparam.chcomb;
+                        else
+                            chcomb = {'''PCh+GPC''','''Cr+PCr''','''NAA+NAAG''','''Glu+Gln''','''Glc+Tau'''};
+                        end
+                        if ~any(strcmp(chcomb, '''Lac+MM14'''))
+                            chcomb{end+1} = '''Lac+MM14''';
+                        end
+                        LCMparam = osp_editControlParameters(LCMparam, 'chcomb', chcomb);
+                    end
+
                     LCMparam = osp_editControlParameters(LCMparam, 'chomit', chOmitList{2});                   
                     LCMparam = osp_editControlParameters(LCMparam, 'ppmst',  ['' sprintf('%4.2f', MRSCont.opts.fit.range(2)) '']);
                     LCMparam = osp_editControlParameters(LCMparam, 'ppmend', ['' sprintf('%4.2f', MRSCont.opts.fit.range(1)) '']);

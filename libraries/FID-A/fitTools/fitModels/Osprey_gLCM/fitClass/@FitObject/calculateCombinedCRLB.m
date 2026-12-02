@@ -31,6 +31,19 @@ typicalMetaboliteCombinations = {'NAA','NAAG';'GPC','PCh';'Cr','PCr';'Glu','Gln'
                                  'GPC_pCh2_only','PCh_trimethyl_only'; 'Lac', 'MM14'}; 
 MetaboliteCombinationNames = {'tNAA','tCho','tCr','Glx','tEA','GABA+','GABA+','tNAA_Acetyl','tCr_methyl','tCr_methylene','tCho_methyl','Lac+'};
 
+% Lac+ (Lac + co-edited MM14) is only meaningful in Lac-co-editing
+% difference spectra (e.g. GSH-edited MEGA diff1, HERMES/HERCULES diff2)
+if isfield(obj.Data, 'target')
+    editTarget = obj.Data.target;
+else
+    editTarget = {};
+end
+if ~osp_isLacPlusSpectrum(obj.Data.spec_name, editTarget)
+    idx_LacPlus = strcmp(MetaboliteCombinationNames, 'Lac+');
+    MetaboliteCombinationNames(idx_LacPlus) = [];
+    typicalMetaboliteCombinations(idx_LacPlus,:) = [];
+end
+
 
 if ~strcmp(obj.Options{step}.parametrizations.metAmpl.type,'dynamic')
     nPars = 1;
@@ -61,42 +74,42 @@ end
 AddedMetaboliteCombinations = 0;
 NamesToDelete = [];
 for mm = 1 : length(MetaboliteCombinationNames)
-    idx_1 = find(strcmp(metaboliteNames,typicalMetaboliteCombinations{mm,1}));        
+    idx_1 = find(strcmp(metaboliteNames,typicalMetaboliteCombinations{mm,1}));
     idx_2 = find(strcmp(metaboliteNames,typicalMetaboliteCombinations{mm,2}));
-    if  ~isempty(idx_1) && ~isempty(idx_2)
+    % Combinations normally need both components; Lac+ is also reported if
+    % only one of Lac / MM14 is in the model (Lac+ is then that component)
+    if strcmp(MetaboliteCombinationNames{mm}, 'Lac+')
+        isValidCombination = ~isempty(idx_1) || ~isempty(idx_2);
+    else
+        isValidCombination = ~isempty(idx_1) && ~isempty(idx_2);
+    end
+    if  isValidCombination
+        idx = [idx_1(:); idx_2(:)]';                                    % indices of the components present
         AddedMetaboliteCombinations = AddedMetaboliteCombinations + 1;
         if ~strcmp(obj.Options{step}.parametrizations.metAmpl.type,'dynamic') && ...
            ~(strcmp(obj.Options{step}.parametrizations.metAmpl.type,'free') && ...
-              size(obj.Data.fids,2)> 1) 
-            idx_1 = idx_1 - 1;
-            idx_2 = idx_2 - 1;                          
-        else  
+              size(obj.Data.fids,2)> 1)
+            idx = idx - 1;
+        else
             if ~(strcmp(obj.Options{step}.parametrizations.metAmpl.type,'free') && ...
-              size(obj.Data.fids,2)> 1) 
-                idx_1 = nPars*idx_1-nPars;
-                idx_2 = nPars*idx_2-nPars;
+              size(obj.Data.fids,2)> 1)
+                idx = nPars*idx-nPars;
             else
                 nPars = size(obj.Data.fids,2);
-                idx_1 = nPars*idx_1-nPars;
-                idx_2 = nPars*idx_2-nPars;
+                idx = nPars*idx-nPars;
             end
         end
         if isempty(parametrizations.metAmpl.gr)
-             idx_1 = parametrizations.metAmpl.start + idx_1;
-             idx_2 = parametrizations.metAmpl.start + idx_2;
+             idx = parametrizations.metAmpl.start + idx;
         else
-            idx_1 = parametrizations.metAmpl.start + parametrizations.metAmpl.gr.idx_repar(idx_1);
-            idx_2 = parametrizations.metAmpl.start + parametrizations.metAmpl.gr.idx_repar(idx_2);
+            idx = parametrizations.metAmpl.start + parametrizations.metAmpl.gr.idx_repar(idx);
         end
-        BMAT(idx_1,end+1)=1;
-        BMAT(idx_2,end)=1;
-        if strcmp(obj.Options{step}.parametrizations.metAmpl.type,'free') 
+        BMAT(idx,end+1)=1;
+        if strcmp(obj.Options{step}.parametrizations.metAmpl.type,'free')
            if size(obj.Data.fids,2)> 1
                for secDim = 2 : size(obj.Data.fids,2)
-                   idx_1 = idx_1 + 1;
-                   idx_2 = idx_2 + 1;  
-                   BMAT(idx_1,end+1)=1;
-                   BMAT(idx_2,end)=1;
+                   idx = idx + 1;
+                   BMAT(idx,end+1)=1;
                end
            end
         end
