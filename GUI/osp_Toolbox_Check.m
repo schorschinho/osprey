@@ -1,6 +1,6 @@
 function [hasSPM,OspreyVersion] = osp_Toolbox_Check (Module,ToolChecked)
 %% [hasSPM] = osp_Toolbox_Check (Module,ToolChecked)
-%   This function checks the availabilty of the required MATLAB toolboxes
+%   This function checks the availability of the required MATLAB toolboxes
 %   and SPM versions. Adds the version number of Osprey.
 %
 %   USAGE:
@@ -46,11 +46,11 @@ if ~(ismcc || isdeployed)
     identifiers = containers.Map( addons.Name, addons.Identifier );
 
     if ~isempty(lic)
-        enabled=table2array(addons(:,lic));
+        enabled=logical(table2array(addons(:,lic)));
     else
         % If for some reason we can't determine the "Enabled" state, assume NOT
         % enabled and later try to enable on demand
-        enabled = zeros(length(available),1);
+        enabled = false(length(available),1);
     end
 
     [settingsFolder,~,~] = fileparts(which('OspreySettings.m'));
