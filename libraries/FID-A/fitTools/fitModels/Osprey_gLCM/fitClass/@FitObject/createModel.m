@@ -124,9 +124,7 @@ function obj = createModel(obj)
                parsgr.(pars{ff}) = rmfield(parsgr.(pars{ff}),'idx'); 
             end
             groups = fields(parsgr.(pars{ff}));                   % Get group names
-            if length(groups) == 1
-                parsgr.(pars{ff}).(groups{1}) = parsgr.(pars{ff}).(groups{1})';
-            end
+
             basisNames = basisSet.names;
             idx = repmat(1:sum(basisSet.includeInFit(obj.step,:)),size(parsgr.(pars{ff}).(groups{1}),1),1);
             nan_marker = ones(size(idx));
@@ -146,43 +144,41 @@ function obj = createModel(obj)
             parsgr.(pars{ff}).idx = idx;
             parsgr.(pars{ff}).nan_marker = nan_marker;
 
-            if ~isrow(idx)
+            if ~isrow(idx) % If multiple dyamic parameters
+                % First, we reindex across dynamic parameters(counting 
+                % "nPars" params for each basis function in turn)
                 idx_repar = idx';
-                nan_marker_repar=reshape(nan_marker,[],1);       
-                idx_repar(:,1) = idx_repar(:,1)*length(obj.Options{obj.step}.parametrizations.(pars{ff}).parameterNames)-1;
-            
-                for dd = 2 : length(obj.Options{obj.step}.parametrizations.(pars{ff}).parameterNames)
-                    idx_repar(:,dd) = idx_repar(:,dd)*dd;
+                nan_marker_repar=reshape(nan_marker, [], 1);
+                nPars = length(obj.Options{obj.step}.parametrizations.(pars{ff}).parameterNames); % Number of dynamic parameters
+                for JJ_pars = 1:nPars
+                    % Reparameterize. Count row-wise; preserve links in columns
+                    idx_repar(:,JJ_pars) = nPars.*(idx_repar(:,JJ_pars)-1) + JJ_pars; 
                 end
-                idx_repar = reshape(idx_repar',[],1);        
-                nan_idx = find(isnan(nan_marker));
-                if ~isempty(nan_idx)
-                    if length(nan_idx) ==1
-                        idx_repar(nan_idx+1:end) = idx_repar(nan_idx+1:end)-1;
-                    else
-                        for kk = 1 : length(nan_idx)-1
-                            idx_repar(nan_idx(kk)+1:nan_idx(kk+1)-1) = idx_repar(nan_idx(kk)+1:nan_idx(kk+1)-1)-kk;
+                
+                % Next, we correctly index the reduced number of parameters
+                idx_repar = reshape(idx_repar',[],1);
+                if any(isnan(nan_marker_repar))
+                    CurrentInd = 1;
+                    for kk=1:length(idx_repar)
+                        if ~isnan(nan_marker_repar(kk)) % If parameter is not grouped, iterate the counter
+                            CurrentInd = CurrentInd+1;
+                        else % Otherwise, we
+                            idx_repar((1:length(idx_repar)>kk)' & idx_repar>CurrentInd) = idx_repar((1:length(idx_repar)>kk)' & idx_repar>CurrentInd)-1;
                         end
-                        if nan_idx(end) ~= length(idx_repar)
-                            idx_repar(nan_idx(end)+1:end) = idx_repar(nan_idx(end)+1:end)-(kk+1);
-                        end
-                    end
+                     end
                 end
             else
                 idx_repar = [];
                 nan_marker_repar = [];
-                nan_idx = find(isnan(nan_marker));
-                if ~isempty(nan_idx)
-                    if length(nan_idx) ==1
-                        idx(nan_idx+1:end) = idx(nan_idx+1:end)-1;
-                    else
-                        for kk = 1 : length(nan_idx)-1
-                            idx(nan_idx(kk)+1:nan_idx(kk+1)-1) = idx(nan_idx(kk)+1:nan_idx(kk+1)-1)-kk;
+                if  any(isnan(nan_marker))
+                    CurrentInd = 1;
+                    for kk=1:length(idx)
+                        if ~isnan(nan_marker(kk)) % If parameter is not grouped, iterate the counter
+                            CurrentInd = CurrentInd+1;
+                        else % Otherwise, we
+                            idx((1:length(idx)>kk) & idx>CurrentInd) = idx((1:length(idx)>kk) & idx>CurrentInd)-1;
                         end
-                        if nan_idx(end) ~= length(idx)
-                            idx(nan_idx(end)+1:end) = idx(nan_idx(end)+1:end)-(kk+1);
-                        end
-                    end
+                     end
                 end
                 parsgr.(pars{ff}).idx = idx;
                 parsgr.(pars{ff}).nan_marker = nan_marker;
@@ -228,7 +224,7 @@ function obj = createModel(obj)
             obj.Options{obj.step}.parametrizations.(pars{pp}).sd = parssd.(pars{pp}); % Update sd values
             obj.Options{obj.step}.parametrizations.(pars{pp}).type = parsfun.(pars{pp}); % Update type strings
             obj.Options{obj.step}.parametrizations.(pars{pp}).gr = parsgr.(pars{pp}); % Update grouping information
-            obj.Options{obj.step}.parametrizations.(pars{pp}).sc = parssc.(pars{pp}); % Update grouping information
+            obj.Options{obj.step}.parametrizations.(pars{pp}).sc = parssc.(pars{pp}); % Update soft constraint information
             obj.Options{obj.step}.parametrizations.(pars{pp}).startNoGroup = tempIndexStruct.(pars{pp}).start; % Update start index for x vector
             obj.Options{obj.step}.parametrizations.(pars{pp}).endNoGroup = tempIndexStruct.(pars{pp}).end; % Update end index for x vector
             obj.Options{obj.step}.parametrizations.(pars{pp}).totalModelPars = totalModelPars; % Save total model parameters

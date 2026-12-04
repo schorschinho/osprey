@@ -109,10 +109,10 @@ function jsonStruct = jsonToStruct(jsonfile)
                                         jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.fix_factor = {{jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.fix_factor'}};
                                     end
                                     if ~iscell(jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.ex)
-                                        jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.ex = {{jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.ex'}};
+                                        jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.ex = {{jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.ex(:)}};
                                     end
                                     if ~iscell(jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.sd)
-                                        jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.sd = {{jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.sd'}};
+                                        jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.sd = {{jsonStruct.Steps(ss).parametrizations.(params{pp}).sc.sd(:)}};
                                     end
                                 end
                             end

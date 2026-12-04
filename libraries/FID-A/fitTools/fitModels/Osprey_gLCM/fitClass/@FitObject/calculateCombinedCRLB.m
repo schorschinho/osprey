@@ -26,9 +26,19 @@ function obj = calculateCombinedCRLB(obj, invFisher, xk, metaboliteNames, parame
 
 %% 0. Set names cell arrays and houskeeping
 step            = obj.step;                                                                     % Get step counter
-typicalMetaboliteCombinations = {'NAA','NAAG';'GPC','PCh';'Cr','PCr';'Glu','Gln';'EA','PE';'GABA','MM3co'; 'GABA', 'MM3to2';...
-                                 'NAA_Acetyl_only','NAAG_Acetyl_only';'Cr_methyl_only','PCr_ch3_only';'Cr_methylene_only','PCr_ch2nhnh_only';...
-                                 'GPC_pCh2_only','PCh_trimethyl_only'; 'Lac', 'MM14'}; 
+typicalMetaboliteCombinations = {'NAA','NAAG';...                               %tNAA
+                                 'GPC','PCh';...                                %tCho
+                                 'Cr','PCr';...                                 %tCr
+                                 'Glu','Gln';...                                %Glx
+                                 'EA','PE';...                                  %tEA
+                                 'GABA','MM3co';...                             %GABA+
+                                 'GABA', 'MM3to2';...                           %GABA+
+                                 'NAA_Acetyl_only','NAAG_Acetyl_only';...       %tNAA_Acetyl
+                                 'Cr_methyl_only','PCr_ch3_only';...            %tCr_methyl
+                                 'Cr_methylene_only','PCr_ch2nhnh_only';...     %tCr_methylene
+                                 'GPC_pCh2_only','PCh_trimethyl_only';...       %tCho_methyl
+                                 'Lac', 'MM14'};                                %Lac+
+
 MetaboliteCombinationNames = {'tNAA','tCho','tCr','Glx','tEA','GABA+','GABA+','tNAA_Acetyl','tCr_methyl','tCr_methylene','tCho_methyl','Lac+'};
 
 

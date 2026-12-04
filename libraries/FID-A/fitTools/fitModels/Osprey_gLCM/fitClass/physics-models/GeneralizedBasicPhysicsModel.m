@@ -1459,27 +1459,37 @@ if ~isempty(parametrizations.(param).sc)
         for mm = 1 : size(parametrizations.(param).sc.fix_idx{qq},1)
             idx           = parametrizations.(param).sc.fix_idx{qq}(mm,:);
             idx(idx==0)   =[];
-            tempfixValue  = squeeze(inputParams.(param)(sD,idx));
+            if strcmp(parametrizations.(param).type,'dynamic')
+                tempfixValue = inputParams.([param,'Reparametrization']).(parametrizations.(param).parameterNames{qq})(idx);
+            else
+                tempfixValue  = squeeze(inputParams.(param)(sD,idx));
+            end
             fixValue(mm)  = sum(tempfixValue .* parametrizations.(param).sc.fix_factor{qq}{mm}');
         end
         for mm = 1 : size(parametrizations.(param).sc.adj_idx{qq},1)
             idx           = parametrizations.(param).sc.adj_idx{qq}(mm,:);
             idx(idx==0)   =[];
-            tempadjValue  = squeeze(inputParams.(param)(sD,idx));
+            if strcmp(parametrizations.(param).type,'dynamic')
+                tempadjValue  = inputParams.([param,'Reparametrization']).(parametrizations.(param).parameterNames{qq})(idx);
+            else
+                tempadjValue  = squeeze(inputParams.(param)(sD,idx));
+            end
             adjValue(mm)  = sum(tempadjValue);
         end
+
+        expectationValue = parametrizations.(param).sc.ex{qq}{:}';
+        standardDeviation   = parametrizations.(param).sc.sd{qq}{:}';
+
         if strcmp(parametrizations.(param).sc.fun,'ratio')
             actualValue = adjValue ./fixValue;
-            actualValue(isnan(actualValue)) = 0;
-            actualValue(isinf(actualValue)) = 0;
+            % If actual value is ill-defined, set it to the expectation so
+            % that the penalty is zero.
+            IsInvalid = isnan(actualValue) | isinf(actualValue);
+            actualValue(IsInvalid) = 0;
         else
             actualValue = fixValue - adjValue;
         end
-        
-        expectationValue = parametrizations.(param).sc.ex{qq}{:}';
-        standardDeviation   = parametrizations.(param).sc.sd{qq}{:}';
-    
-    
+            
         diffVec     = actualValue-expectationValue;
         sdVec       = standardDeviation;
     
@@ -1504,32 +1514,29 @@ if ~isempty(parametrizations.(param).sc)
         end
           
         % Jacobian    
-        if nargout ~=1            
-            if sum(fixValue==0)==0 
-                if strcmp(parametrizations.(param).type,'free')  
-                    sdVec       = standardDeviation;
-                    sdVec = repmat(sdVec,[1 size(inputParams.(param),1)]);
-                end
-                for m_adj = 1 : size(parametrizations.(param).sc.adj_idx{qq},1)
-                    if fixValue(m_adj) ~= 0
-                        fix_idx           = parametrizations.(param).sc.fix_idx{qq}(m_adj,:);
-                        fix_idx(fix_idx==0)   =[];
-                        adj_idx           = parametrizations.(param).sc.adj_idx{qq}(m_adj,:);
-                        adj_idx(adj_idx==0)   =[];
-                        if strcmp(parametrizations.(param).type,'dynamic')
-                            fix_idx = n_repar*fix_idx+qq-n_repar;
-                            adj_idx = n_repar*adj_idx+qq-n_repar;
-                        end
-                        for m_fix = 1 : length(fix_idx)
-                            penaltyJac(parametrizations.(param).startNoGroup+adj_idx-1,parametrizations.(param).startNoGroup+fix_idx(m_fix)-1) = -parametrizations.(param).sc.scaling*parametrizations.(param).sc.fix_factor{qq}{m_adj}(m_fix)*adjValue(m_adj)./(sdVec(m_adj).*fixValue(m_adj).*fixValue(m_adj));
-                        end
-                        penaltyJac(parametrizations.(param).startNoGroup+adj_idx-1,parametrizations.(param).startNoGroup+adj_idx-1) = parametrizations.(param).sc.scaling*1./(sdVec(m_adj).*fixValue(m_adj)); 
+        if nargout ~=1
+            if strcmp(parametrizations.(param).type,'free')  
+                sdVec       = standardDeviation;
+                sdVec = repmat(sdVec,[1 size(inputParams.(param),1)]);
+            end
+            for m_adj = 1 : size(parametrizations.(param).sc.adj_idx{qq},1)
+                if fixValue(m_adj) ~= 0
+                    fix_idx           = parametrizations.(param).sc.fix_idx{qq}(m_adj,:);
+                    fix_idx(fix_idx==0)   =[];
+                    adj_idx           = parametrizations.(param).sc.adj_idx{qq}(m_adj,:);
+                    adj_idx(adj_idx==0)   =[];
+                    if strcmp(parametrizations.(param).type,'dynamic')
+                        fix_idx = n_repar*fix_idx+qq-n_repar;
+                        adj_idx = n_repar*adj_idx+qq-n_repar;
                     end
+                    for m_fix = 1 : length(fix_idx)
+                        penaltyJac(parametrizations.(param).startNoGroup+adj_idx-1,parametrizations.(param).startNoGroup+fix_idx(m_fix)-1) = -parametrizations.(param).sc.scaling*parametrizations.(param).sc.fix_factor{qq}{m_adj}(m_fix)*adjValue(m_adj)./(sdVec(m_adj).*fixValue(m_adj).*fixValue(m_adj));
+                    end
+                    penaltyJac(parametrizations.(param).startNoGroup+adj_idx-1,parametrizations.(param).startNoGroup+adj_idx-1) = parametrizations.(param).sc.scaling*1./(sdVec(m_adj).*fixValue(m_adj)); 
                 end
             end
         end
     end
-
 else
 
     if strcmp(parametrizations.(param).type,'free')
