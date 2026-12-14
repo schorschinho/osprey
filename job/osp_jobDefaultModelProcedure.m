@@ -32,8 +32,10 @@ switch seqType
     case 'MEGA'
         if any(strcmpi(editTarget, 'Lac'))
             tgt = 'Lac';
+        elseif any(strcmpi(editTarget, 'GSH'))
+            tgt = 'GSH';
         else
-            tgt = 'GABA';   % closest available default for GSH/PE editing
+            tgt = 'GABA';   % closest available default for PE editing
         end
         mp.metab   = {f(['3Step_Spline_invivo_MEGA-PRESS-' tgt '-off_Reg_Optim_Full_soft_constraint.json']), ...
                       f(['3Step_Spline_invivo_MEGA-PRESS-' tgt '-diff1_Reg_Optim_Full_soft_constraint.json'])};

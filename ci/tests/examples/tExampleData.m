@@ -66,7 +66,9 @@ classdef tExampleData < matlab.unittest.TestCase
                     end
                 end
                 def = osp_jobDefaultModelProcedure(Example.seqType, M.opts.editTarget, ~isempty(M.files_mm));
-                tc.verifyNumElements(cellstr(mp.metab), numel(def.metab), ...
+                % HERCULES jobs may add the optional edit-off-off ('A') procedure
+                nExtra = any(contains(cellstr(mp.metab), 'HERCULES-A_'));
+                tc.verifyNumElements(cellstr(mp.metab), numel(def.metab) + nExtra, ...
                     'one metabolite model procedure per modeled spectrum (as in the defaults)');
             end
             if Example.hasData

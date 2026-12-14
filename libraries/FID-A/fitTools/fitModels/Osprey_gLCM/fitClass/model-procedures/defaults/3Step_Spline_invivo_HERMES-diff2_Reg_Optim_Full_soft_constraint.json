@@ -178,7 +178,7 @@
         "optimSignalPart": "R",
         "baseline": {
           "type": "spline",
-          "dkntmn": 0.2
+          "dkntmn": 0.5
         },
         "solver": "lsqnonlin"
       },
