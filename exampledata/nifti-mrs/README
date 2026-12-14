@@ -1,0 +1,8 @@
+# Osprey example data
+
+NIfTI-MRS (Siemens 7T STEAM, unedited)
+
+BIDS / BIDS-MRS layout (sub-<label>/ses-<label>/{mrs,anat}). Vendor raw formats are kept
+in place of NIfTI-MRS so that Osprey's vendor loaders can be exercised; a BIDS validator
+will therefore flag the non-NIfTI MRS file extensions. The example job file(s) in this folder
+process the data with Osprey; outputs go to derivatives/ (git-ignored).

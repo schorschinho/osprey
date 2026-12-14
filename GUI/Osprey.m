@@ -82,7 +82,7 @@ gui.window = figure('Name', 'Osprey Startup Menu', 'NumberTitle', 'off', 'MenuBa
     set(gui.CreateJob,'Callback',{@onCreateJob});
     % JobFile input button
     gui.LoadJob = uicontrol('Parent', gui.Buttons,'Style','PushButton','String','Load Job file','ForegroundColor', gui.colormap.Foreground,...
-                               'TooltipString', 'Load a Job (.m, .json or .csv-file) Osprey Standalone Supports .json and .csv files only');
+                               'TooltipString', 'Load a job file (.m or .json). The Osprey standalone version supports .json files only');
     set(gui.LoadJob,'Units','Normalized','Position',[0.1 0.75 0.8 0.08], 'FontSize', 16, 'FontName', gui.font, 'FontWeight', 'Bold');
     set(gui.LoadJob,'Callback',{@onLoadJob});
     % MRSCont input button
@@ -157,14 +157,14 @@ function loadMRSCont(gui)
 end
 
 function onCreateJob( ~, ~) %Callback Create Job button
-    % User wants to quit out of the application
-    CreateOspreyJob_app
+    % Open the interactive job builder
+    CreateOspreyJob;
     delete(gui.window);
 end % onCreateJob
 
 function onLoadJob( ~, ~) %Callback Load Job button
     % User wants to quit out of the application
-    gui.out =  uipickfiles('FilterSpec',[ospFolder], 'REFilter', '\.m$|\.csv$|\.json$','NumFiles',1,'Prompt','Select Osprey job file (.m, .json or .csv-file)');
+    gui.out =  uipickfiles('FilterSpec',[ospFolder], 'REFilter', '\.m$|\.json$','NumFiles',1,'Prompt','Select Osprey job file (.m or .json)');
     if iscell(gui.out)
         loadJob(gui);
     end

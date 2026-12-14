@@ -78,9 +78,20 @@ function testOspreyGUI(~)
 
     for mm = 1 : length(Names)
         if isfield(MRSCont.fit.results,Names{mm})
-            for bb = 1 : size(MRSCont.fit.results.(Names{mm}).fitParams,1)
-                for ss = 1 : size(MRSCont.fit.results.(Names{mm}).fitParams,3)
-                    osp_plotModule(MRSCont, 'OspreyFit', 1,[bb ss], Names{mm});
+            if strcmp(MRSCont.opts.fit.method, 'Osprey_gLCM')
+                % gLCM results are fit objects (dataset x spectrum x ...)
+                % that plot themselves (as in the Osprey GUI fit tab)
+                results = MRSCont.fit.results.(Names{mm});
+                for ss = 1 : size(results,3)
+                    temp = figure('Visible', 'off');
+                    results{1,1,ss}.plotFit1D(0, length(results{1,1,ss}.Model));
+                    close(temp);
+                end
+            else
+                for bb = 1 : size(MRSCont.fit.results.(Names{mm}).fitParams,1)
+                    for ss = 1 : size(MRSCont.fit.results.(Names{mm}).fitParams,3)
+                        osp_plotModule(MRSCont, 'OspreyFit', 1,[bb ss], Names{mm});
+                    end
                 end
             end
         end

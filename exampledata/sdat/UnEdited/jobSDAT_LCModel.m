@@ -164,7 +164,7 @@ opts.fit.includeMetabs      = {'default'};      % OPTIONS:    - {'default'}
                                                 %             - {custom}
 
 % Choose the fitting algorithm
-opts.fit.method             = 'LCModel';        % OPTIONS:    - 'Osprey' (default)
+opts.fit.method             = 'LCModel';        % OPTIONS:    - 'Osprey_gLCM' (default)
                                                 %             - 'LCModel'
 
 % Determine fitting range (in ppm) for the metabolite spectra
@@ -172,11 +172,6 @@ opts.fit.range              = [0.5 4];          % [ppm] Default: [0.5 4]
 opts.fit.GAP.A              = [];               % optional GAP parameter
 
 %%% ----- OSPREY FITTING OPTIONS -----
-% Choose the fitting style for difference-edited datasets (MEGA, HERMES, HERCULES)
-% (only available for the Osprey fitting method)
-opts.fit.style              = 'Separate';       % OPTIONS:    - 'Separate' (default) - will fit DIFF and OFF separately
-                                                %             - 'Concatenated'       - will fit DIFF and SUM simultaneously)
-
 % Determine fitting range (in ppm) for water spectra
 opts.fit.rangeWater         = [2.0 7.4];        % [ppm] Default: [2.0 7.4]
 
@@ -204,7 +199,7 @@ opts.fit.fitMM              = 1;                % OPTIONS:    - 0 (no)
 % You can set the path to a custom-compiled LCModel binary here. If left
 % empty, Osprey will try to use one of the pre-compiled binaries it is
 % shipped with.
-opts.fit.customLCModelBinary = 'C:\Users\goeltzs1\Documents\MATLAB\osprey\libraries\LCModel\custom\LCModel.exe';
+% opts.fit.customLCModelBinary = '';
 %%% ----- END LCMODEL FITTING OPTIONS -----
 
 
@@ -248,18 +243,20 @@ for kk = 1:length(subs)
     sess        = sess([sess.isdir]);
     sess        = sess(contains({sess.name},'ses'));
     for ll = 1:length(sess)
+        % BIDS folders and file-name prefix of this subject/session
+        mrs_dir  = fullfile(sess(ll).folder, sess(ll).name, 'mrs');
+        anat_dir = fullfile(sess(ll).folder, sess(ll).name, 'anat');
+        prefix   = [subs(kk).name '_' sess(ll).name];   % e.g. 'sub-01_ses-01'
 
         % Specify metabolite data
         % (MANDATORY)
-        dir_metabolite    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press' filesep '*.SDAT']);
-        files(counter)      = {[dir_metabolite(end).folder filesep dir_metabolite(end).name]};
+        files(counter)      = {fullfile(mrs_dir, [prefix '_acq-press_svs.sdat'])};
 
         % Specify water reference data for eddy-current correction (same sequence as metabolite data!)
         % (OPTIONAL)
         % Leave empty for GE P-files (.7) - these include water reference data by
         % default.
-        dir_ref    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press-ref' filesep '*.SDAT']);
-        files_ref(counter)  = {[dir_ref(end).folder filesep dir_ref(end).name]};
+        files_ref(counter)  = {fullfile(mrs_dir, [prefix '_acq-press_mrsref.sdat'])};
 
         % Specify water data for quantification (e.g. short-TE water scan)
         % (OPTIONAL)
@@ -273,18 +270,18 @@ for kk = 1:length(subs)
         % (OPTIONAL)
         % Link to single NIfTI (*.nii) files for Siemens and Philips data
         % Link to DICOM (*.dcm) folders for GE data
-        files_nii(counter)  = {[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep subs(kk).name '_' sess(ll).name '_T1w.nii.gz']};
+        files_nii(counter)  = {fullfile(anat_dir, [prefix '_T1w.nii.gz'])};
 
         % External segmentation results
         % (OPTIONAL)
         % Link to NIfTI (*.nii or *.nii.gz) files with segmentation results
         % Add supply gray matter, white matter, and CSF as 1 x 3 cell within a
         % cell array  or a single 4D file in the same order supplied as 1 x 1 cell;
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c1' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c2' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c3' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['c1' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c2' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c3' prefix '_T1w.nii.gz'])}};
 
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep '4D' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['4D' prefix '_T1w.nii.gz'])}};
 
         counter             = counter + 1;
     end
@@ -345,7 +342,8 @@ end
 % the number of included groups. If no group is supplied the data will be
 % treated as one group. (You can always use the direct path)
 
-file_stat = fullfile(data_folder, 'stat.csv');
+% file_stat = fullfile(data_folder, 'stat.csv');
+file_stat = '';
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% 5. SPECIFY OUTPUT FOLDER %%
 % The Osprey data container will be saved as a *.mat file in the output

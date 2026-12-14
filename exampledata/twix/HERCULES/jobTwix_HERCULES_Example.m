@@ -155,7 +155,6 @@ opts.exportParams.path      = '';               % Replace with string for the pa
 %   Simultaneous multi-transient linear-combination modeling of MRS data improves uncertainty estimation. 
 %   Magn Reson Med. 2024 Sep;92(3):916-925. doi: 10.1002/mrm.30110
 opts.fit.method             = 'Osprey_gLCM';    % OPTIONS:    - 'Osprey_gLCM' (default)
-                                                %             - 'Osprey' (old model)
                                                 %             - 'LCModel'
 
 %%% ----- Osprey gLCM FITTING OPTIONS ----
@@ -181,80 +180,84 @@ opts.img.deface             = 0;
 
 
 
-% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% %%% 3. SPECIFY MRS DATA AND STRUCTURAL IMAGING FILES %%
-% % When using single-average Siemens RDA or DICOM files, specify their
-% % folders instead of single files!
-% 
-% % Clear existing files
-% clear files files_ref files_w files_nii files_mm
-% 
-% % Data folder in BIDS format
-% % The filparts(which()) comment is needed to find the data on your machine. If you set
-% % up the jobFile for your own data you can set a direct path to your data
-% % folder e.g., data_folder = /Volumes/MyProject/data/'
-% 
-% data_folder = fileparts(which(fullfile('exampledata','twix','HERMES','jobTwix_HERMES_Example.m')));
-% 
-% % The following lines perform an automated set-up of the jobFile which
-% % takes advatage of the BIDS foramt. If you are not using BIDS (highly
-% % recommended) you can look at the definitions below the loop to see how to
-% % set up direct path links to your data.
-% subs       = dir(data_folder);
-% subs(1:2)  = [];
-% subs       = subs([subs.isdir]);
-% subs       = subs(contains({subs.name},'sub'));
-% counter    = 1;
-% 
-% for kk = 1:length(subs)
-%     % Loop over sessions
-%     sess        = dir([subs(kk).folder filesep subs(kk).name]);
-%     sess(1:2)   = [];
-%     sess        = sess([sess.isdir]);
-%     sess        = sess(contains({sess.name},'ses'));
-%     for ll = 1:length(sess)
-% 
-%         % Specify metabolite data
-%         % (MANDATORY)
-%         dir_metabolite    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_megapress' filesep '*.SDAT']);
-%         files(counter)      = {[dir_metabolite(end).folder filesep dir_metabolite(end).name]};
-% 
-%         % Specify water reference data for eddy-current correction (same sequence as metabolite data!)
-%         % (OPTIONAL)
-%         % Leave empty for GE P-files (.7) - these include water reference data by
-%         % default.
-%         dir_ref    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_megapress-ref' filesep '*.SDAT']);
-%         files_ref(counter)  = {[dir_ref(end).folder filesep dir_ref(end).name]};
-% 
-%         % Specify water data for quantification (e.g. short-TE water scan)
-%         % (OPTIONAL)
-%         dir_w    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press-ref' filesep '*.SDAT']);
-%         files_w(counter)  = {[dir_w(end).folder filesep dir_w(end).name]};
-% 
-%         % Specify metabolite-nulled data for quantification
-%         % (OPTIONAL)
-%         files_mm     = {};
-% 
-%        % Specify T1-weighted structural imaging data
-%         % (OPTIONAL)
-%         % Link to single NIfTI (*.nii) files for Siemens and Philips data
-%         % Link to DICOM (*.dcm) folders for GE data
-%         files_nii(counter)  = {[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep subs(kk).name '_'  sess(ll).name '_T1w.nii.gz']};
-% 
-%         % External segmentation results
-%         % (OPTIONAL)
-%         % Link to NIfTI (*.nii or *.nii.gz) files with segmentation results
-%         % Add supply gray matter, white matter, and CSF as 1 x 3 cell within a
-%         % cell array  or a single 4D file in the same order supplied as 1 x 1 cell;
-% %         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c1' sess(ll).name '_T1w.nii.gz'],...
-% %                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c2' sess(ll).name '_T1w.nii.gz'],...
-% %                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c3' sess(ll).name '_T1w.nii.gz']}};
-% 
-% %         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep '4D' sess(ll).name '_T1w.nii.gz']}};
-% 
-%         counter             = counter + 1;
-%     end
-% end
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% 3. SPECIFY MRS DATA AND STRUCTURAL IMAGING FILES %%
+% When using single-average Siemens RDA or DICOM files, specify their
+% folders instead of single files!
+
+% Clear existing files
+clear files files_ref files_w files_nii files_mm
+
+% Data folder in BIDS format
+% NOTE: Osprey does not ship HERCULES example data. Place your own data next to
+% this job file in BIDS format, e.g.
+%   sub-01/ses-01/mrs/sub-01_ses-01_acq-hercules_svs.dat      (metabolite data)
+%   sub-01/ses-01/mrs/sub-01_ses-01_acq-hercules_mrsref.dat   (water reference)
+%   sub-01/ses-01/anat/sub-01_ses-01_T1w.nii.gz        (optional T1w image)
+% or set data_folder to the BIDS folder of your data, e.g.
+% data_folder = '/Volumes/MyProject/data/';
+% The fileparts(which()) command is needed to find the data on your machine.
+
+data_folder = fileparts(which(fullfile('exampledata','twix','HERCULES','jobTwix_HERCULES_Example.m')));
+
+% The following lines perform an automated set-up of the jobFile which
+% takes advantage of the BIDS format. If you are not using BIDS (highly
+% recommended) you can look at the definitions below the loop to see how to
+% set up direct path links to your data.
+
+subs       = dir(data_folder);
+subs(1:2)  = [];
+subs       = subs([subs.isdir]);
+subs       = subs(contains({subs.name},'sub'));
+counter    = 1;
+
+for kk = 1:length(subs)
+    % Loop over sessions
+    sess        = dir([subs(kk).folder filesep subs(kk).name]);
+    sess(1:2)   = [];
+    sess        = sess([sess.isdir]);
+    sess        = sess(contains({sess.name},'ses'));
+    for ll = 1:length(sess)
+        % BIDS folders and file-name prefix of this subject/session
+        mrs_dir  = fullfile(sess(ll).folder, sess(ll).name, 'mrs');
+        anat_dir = fullfile(sess(ll).folder, sess(ll).name, 'anat');
+        prefix   = [subs(kk).name '_' sess(ll).name];   % e.g. 'sub-01_ses-01'
+
+        % Specify metabolite data
+        % (MANDATORY)
+        files(counter)      = {fullfile(mrs_dir, [prefix '_acq-hercules_svs.dat'])};
+
+        % Specify water reference data for eddy-current correction (same sequence as metabolite data!)
+        % (OPTIONAL)
+        files_ref(counter)  = {fullfile(mrs_dir, [prefix '_acq-hercules_mrsref.dat'])};
+
+        % Specify water data for quantification (e.g. short-TE water scan)
+        % (OPTIONAL)
+        % files_w(counter)  = {fullfile(mrs_dir, [prefix '_acq-shortTE_mrsref.dat'])};
+        files_w     = {};
+
+        % Specify metabolite-nulled data for quantification
+        % (OPTIONAL)
+        files_mm     = {};
+
+        % Specify T1-weighted structural imaging data
+        % (OPTIONAL)
+        % Link to single NIfTI (*.nii) files for Siemens and Philips data
+        % files_nii(counter)  = {fullfile(anat_dir, [prefix '_T1w.nii.gz'])};
+        files_nii  = {};
+
+        % External segmentation results
+        % (OPTIONAL)
+        % Link to NIfTI (*.nii or *.nii.gz) files with segmentation results
+        % Add supply gray matter, white matter, and CSF as 1 x 3 cell within a
+        % cell array  or a single 4D file in the same order supplied as 1 x 1 cell;
+%         files_seg(counter)   = {{fullfile(anat_dir, ['c1' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c2' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c3' prefix '_T1w.nii.gz'])}};
+
+        counter             = counter + 1;
+    end
+end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Definitions without using BIDS
@@ -262,52 +265,20 @@ opts.img.deface             = 0;
 % You can always supply direct path to each of the files within
 % the cell array. For example:
 
-% Path to internal test data
-homePath = strrep(userpath, fullfile('Documents', 'MATLAB'), '');
-if ispc
-    oneDriveFolder = fullfile(homePath, 'OneDrive - Johns Hopkins');
-elseif ismac
-    oneDriveFolder = fullfile(homePath, 'Library', 'CloudStorage', 'OneDrive-JohnsHopkins');
-end
-data_folder = fullfile(oneDriveFolder, 'OspreyTestData', 'siemens', 'hercules');
-
 % Specify metabolite data
 % (MANDATORY)
-files    = {fullfile(data_folder, 'Herc_02_HERCULES.dat')};
+% files      = {'/Volumes/MyProject/data/sub-01/mrs/HERCULES_act.dat',...
+%               '/Volumes/MyProject/data/sub-02/mrs/HERCULES_act.dat'};
 
 % Specify water reference data for eddy-current correction (same sequence as metabolite data!)
 % (OPTIONAL)
-% Leave empty for GE P-files (.7) - these include water reference data by
-% default.
-files_ref    = {fullfile(data_folder, 'Herc_02_HERCULES_water.dat')};
-
-
-% Specify water data for quantification (e.g. short-TE water scan)
-% (OPTIONAL)
-% files_w    = {fullfile(data_folder, 'hermes', 'Herc_02_HERMES_shortte_water.dat')};
-
-% Specify metabolite-nulled data for quantification
-% (OPTIONAL)
-% files_mm     = {};
+% files_ref  = {'/Volumes/MyProject/data/sub-01/mrs/HERCULES_ref.dat',...
+%               '/Volumes/MyProject/data/sub-02/mrs/HERCULES_ref.dat'};
 
 % Specify T1-weighted structural imaging data
 % (OPTIONAL)
-% Link to single NIfTI (*.nii.gz or #.nii) files for GE, Siemens and Philips data
-% files_nii  =  {fullfile(data_folder, 'hermes', 'Herc_02_HERMES_T1.nii')};
-
-% External segmentation results
-% (OPTIONAL)
-% Link to NIfTI (*.nii or *.nii.gz) files with segmentation results
-% Add supply gray matter, white matter, and CSF as 1 x 3 cell within a
-% cell array  or a single 4D file in the same order supplied as 1 x 1 cell;
-%         files_seg(counter)   = {{'/Volumes/MyProject/data/sub-01/anat/c1T1w.nii.gz',...
-%                                  '/Volumes/MyProject/data/sub-01/anat/c2T1w.nii.gz',...
-%                                  '/Volumes/MyProject/data/sub-01/anat/c3T1w.nii.gz'},...
-%                                   {'/Volumes/MyProject/data/sub-02/anat/c1T1w.nii.gz',...
-%                                  '/Volumes/MyProject/data/sub-02/anat/c2T1w.nii.gz',...
-%                                  '/Volumes/MyProject/data/sub-02/anat/c3T1w.nii.gz'}};
-%         files_seg(counter)   = {{'/Volumes/MyProject/data/sub-01/anat/4DT1w.nii.gz'},...
-%                                   {'/Volumes/MyProject/data/sub-02/anat/4DT1w.nii.gz'}};
+% files_nii  = {'/Volumes/MyProject/data/sub-01/anat/T1w.nii.gz',...
+%               '/Volumes/MyProject/data/sub-02/anat/T1w.nii.gz'};
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% 4. SPECIFY STAT FILE %%%

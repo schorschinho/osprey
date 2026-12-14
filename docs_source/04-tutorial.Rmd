@@ -5,7 +5,7 @@ This tutorial describes each step of the **Osprey** analysis workflow using the 
 We will learn how to start the GUI, select the job file, load the raw data, process them into spectra, model the processed spectra, co-register the voxel to anatomical images, segment the anatomical images, and derive quantitative metabolite estimates.
 
 ```{block2, noteTutorialFolder, type='rmdnote'}
-In this documentation chapter, we will use the `jobTwix.m` job file in the `exampledata/twix/` directory of the [**Osprey** repository](https://github.com/schorschinho/osprey).
+In this documentation chapter, we will use the `jobTwix.m` job file in the `exampledata/twix/UnEdited/` directory of the [**Osprey** repository](https://github.com/schorschinho/osprey).
 ```
 
 ## Starting Osprey
@@ -24,7 +24,7 @@ knitr::include_graphics("img/04-osprey-startup-menu.png")
 
 ## Loading a job file
 
-Click the `Load Job file` button, navigate to the `exampledata/twix` directory, and add the file `jobTwix.m` to the right column:
+Click the `Load Job file` button, navigate to the `exampledata/twix/UnEdited` directory, and add the file `jobTwix.m` to the right column:
 
 ```{r ospreySelectJobFile, fig.cap='Selecting a job file.', echo=FALSE, message=FALSE, warning=FALSE}
 knitr::include_graphics("img/04-osprey-select-job-file.png")

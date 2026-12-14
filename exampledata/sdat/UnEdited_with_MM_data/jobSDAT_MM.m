@@ -157,13 +157,7 @@ opts.exportParams.path      = '';               % Replace with string for the pa
 %   Simultaneous multi-transient linear-combination modeling of MRS data improves uncertainty estimation. 
 %   Magn Reson Med. 2024 Sep;92(3):916-925. doi: 10.1002/mrm.30110
 opts.fit.method             = 'Osprey_gLCM';    % OPTIONS:    - 'Osprey_gLCM' (default)
-                                                %             - 'Osprey' (old model)
                                                 %             - 'LCModel'
-
-% Choose the fitting style for difference-edited datasets (MEGA, HERMES, HERCULES)
-% (only available for the Osprey fitting method)
-opts.fit.style              = 'Separate';       % OPTIONS:    - 'Concatenated' (default) - will fit DIFF and SUM simultaneously)
-                                                %             - 'Separate' - will fit DIFF and OFF separately
 
 % Determine fitting range (in ppm) for the metabolite and water spectra
 opts.fit.range              = [0.5 4];          % [ppm] Default: [0.5 4]
@@ -177,9 +171,6 @@ opts.fit.fitMM              = 1;                % OPTIONS:    - 0 (no)
                                                 %             - 1 (yes, default)
 
 % Here we define some extra flags for datasets with metabolite-nulled dataset
-% Add a separate Gaussian lineshape parameter for the measured MM basis function
-opts.fit.GaussLBMM          = 0;                % OPTIONS:    - 0 (no, default)
-                                                %             - 1 (yes)
 % Re-run the linear-combiantion model with the cohort-averaged measured MM basis function
 opts.fit.MeanMM             = 1;                % OPTIONS:    - 0 (no)
                                                 %             - 1 (yes, default)
@@ -240,30 +231,30 @@ for kk = 1:length(subs)
     sess        = sess([sess.isdir]);
     sess        = sess(contains({sess.name},'ses'));
     for ll = 1:length(sess)
+        % BIDS folders and file-name prefix of this subject/session
+        mrs_dir  = fullfile(sess(ll).folder, sess(ll).name, 'mrs');
+        anat_dir = fullfile(sess(ll).folder, sess(ll).name, 'anat');
+        prefix   = [subs(kk).name '_' sess(ll).name];   % e.g. 'sub-01_ses-01'
 
         % Specify metabolite data
         % (MANDATORY)
-        dir_metabolite    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press' filesep '*.SDAT']);
-        files(counter)      = {[dir_metabolite(end).folder filesep dir_metabolite(end).name]};
+        files(counter)      = {fullfile(mrs_dir, [prefix '_acq-press_svs.SDAT'])};
 
         % Specify water reference data for eddy-current correction (same sequence as metabolite data!)
         % (OPTIONAL)
         % Leave empty for GE P-files (.7) - these include water reference data by
         % default.
-        dir_ref    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press_ref' filesep '*.SDAT']);
-        files_ref(counter)  = {[dir_ref(end).folder filesep dir_ref(end).name]};
+        files_ref(counter)  = {fullfile(mrs_dir, [prefix '_acq-press_mrsref.SDAT'])};
 
         % Specify metabolite-nulled data to estimate macromolecules
         % (OPTIONAL)
-        dir_mm    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press-inverted' filesep '*.SDAT']);
-        files_mm(counter)  = {[dir_mm(end).folder filesep dir_mm(end).name]};
+        files_mm(counter)  = {fullfile(mrs_dir, [prefix '_acq-press_inv-600_svs.SDAT'])};
 
         % Specify water reference for eddy-current correction for metabolite-nulled data to estimate macromolecules
         % (OPTIONAL)
         % Leave empty for GE P-files (.7) - these include water reference data by
         % default.
-        dir_mm_ref    = dir([sess(ll).folder filesep sess(ll).name filesep 'mrs' filesep subs(kk).name '_' sess(ll).name '_press-inverted_ref' filesep '*.SDAT']);
-        files_mm_ref(counter)  = {[dir_mm_ref(end).folder filesep dir_mm_ref(end).name]};
+        files_mm_ref(counter)  = {fullfile(mrs_dir, [prefix '_acq-press_inv-600_mrsref.SDAT'])};
 
         % Specify water data for quantification (e.g. short-TE water scan)
         % (OPTIONAL)
@@ -273,18 +264,18 @@ for kk = 1:length(subs)
         % (OPTIONAL)
         % Link to single NIfTI (*.nii) files for Siemens and Philips data
         % Link to DICOM (*.dcm) folders for GE data
-        files_nii(counter)  = {[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name '_' sess(ll).name '_T1w_scanner-space_FSL-skull-stripped.nii.gz']};
+        files_nii(counter)  = {fullfile(anat_dir, [prefix '_rec-skullstripped_T1w.nii.gz'])};
 
         % External segmentation results
         % (OPTIONAL)
         % Link to NIfTI (*.nii or *.nii.gz) files with segmentation results
         % Add supply gray matter, white matter, and CSF as 1 x 3 cell within a
         % cell array  or a single 4D file in the same order supplied as 1 x 1 cell;
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c1' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c2' sess(ll).name '_T1w.nii.gz'],...
-%                                  [sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep 'c3' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['c1' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c2' prefix '_T1w.nii.gz']),...
+%                                  fullfile(anat_dir, ['c3' prefix '_T1w.nii.gz'])}};
 
-%         files_seg(counter)   = {{[sess(ll).folder filesep sess(ll).name filesep 'anat' filesep subs(kk).name filesep '4D' sess(ll).name '_T1w.nii.gz']}};
+%         files_seg(counter)   = {{fullfile(anat_dir, ['4D' prefix '_T1w.nii.gz'])}};
 
         counter             = counter + 1;
     end
@@ -344,7 +335,8 @@ end
 % the number of included groups. If no group is supplied the data will be
 % treated as one group. (You can always use the direct path)
 
-file_stat = fullfile(data_folder, 'stat.csv');
+% file_stat = fullfile(data_folder, 'stat.csv');
+file_stat = '';
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% 5. SPECIFY OUTPUT FOLDER %%

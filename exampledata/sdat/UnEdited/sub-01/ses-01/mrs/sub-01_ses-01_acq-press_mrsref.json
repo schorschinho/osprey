@@ -1,0 +1,12 @@
+{
+  "ResonantNucleus": [
+    "1H"
+  ],
+  "SpectrometerFrequency": 127.750896,
+  "SpectralWidth": 2000,
+  "Manufacturer": "Philips",
+  "MagneticFieldStrength": 3,
+  "EchoTime": 0.035,
+  "RepetitionTime": 2,
+  "SequenceName": "PRESS PAR 35"
+}

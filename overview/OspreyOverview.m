@@ -429,9 +429,9 @@ if MRSCont.flags.didFit
                                         MRSCont.overview.Osprey.(['all_models_voxel_' num2str(rr)]).(FitSpecNames{ss}){bf,kk,sf,ex}.res      = MRSCont.fit.results.(FitSpecNames{ss}){bf,kk,sf,ex}.Model{end}.fit.residual;
                      
                                         if strcmp(FitSpecNames{ss}, 'mm') %re_mm loop over basis functions
-                                            basisSetNames =MRSCont.fit.results.(FitSpecNames{ss}){1, 1, ex}.BasisSets.names(MRSCont.fit.results.(FitSpecNames{ss}){1, 1}.BasisSets.includeInFit(end,:)==1);
-                                            for n = 1 : sum(MRSCont.fit.results.(FitSpecNames{ss}){1, kk, ex}.BasisSets.includeInFit(end,:))
-                                                MRSCont.overview.Osprey.(['all_models_voxel_' num2str(rr)]).(FitSpecNames{ss}){1,kk,sf,ex}.(['fit' basisSetNames{n}])  = MRSCont.fit.results.(FitSpecNames{ss}){1,kk,ss,ex}.Model{end}.fit.metabs(:,n,:);
+                                            basisSetNames =MRSCont.fit.results.(FitSpecNames{ss}){1, 1, sf, ex}.BasisSets.names(MRSCont.fit.results.(FitSpecNames{ss}){1, 1, sf, ex}.BasisSets.includeInFit(end,:)==1);
+                                            for n = 1 : sum(MRSCont.fit.results.(FitSpecNames{ss}){1, kk, sf, ex}.BasisSets.includeInFit(end,:))
+                                                MRSCont.overview.Osprey.(['all_models_voxel_' num2str(rr)]).(FitSpecNames{ss}){1,kk,sf,ex}.(['fit' basisSetNames{n}])  = MRSCont.fit.results.(FitSpecNames{ss}){1,kk,sf,ex}.Model{end}.fit.metabs(:,n,:);
                                             end
                                             % tMM = all MM functions
                                             idx_tMM = find(contains(basisSetNames,'MM') + contains(basisSetNames,'Lip'));                         
@@ -714,9 +714,16 @@ end
 % mean is caclulated and the subject names are added into the stat csv file
 % to allow an easier identification.
 
-SepFileList = cell(1,length(MRSCont.files)); % Get all files
+% One file per dataset (for several scans per dataset, the file lists are
+% [scans x datasets]; use the first scan)
+datasetFiles = MRSCont.files;
+if size(datasetFiles, 1) > 1 && size(datasetFiles, 2) > 1
+    datasetFiles = datasetFiles(1, :);
+end
+datasetFiles = reshape(datasetFiles, 1, []);
+SepFileList = cell(1,MRSCont.nDatasets(1)); % Get all files
 for kk = 1 : MRSCont.nDatasets(1)
-    SepFileList{kk} =  split(MRSCont.files{kk}, filesep);
+    SepFileList{kk} =  split(datasetFiles{kk}, filesep);
     ind = find(contains(lower(SepFileList{kk}),'sub'));
     if ~isempty(ind)
         subject{kk} = [SepFileList{kk}{ind(1)}]; % Create subject name list
@@ -744,7 +751,7 @@ if MRSCont.flags.hasStatfile % Has stat file
             end
         else
             if ~strcmp(name,'subject') % Add whole path as BIDS wasn't set up properly
-                statFile.subject = MRSCont.files';
+                statFile.subject = datasetFiles(1:MRSCont.nDatasets(1))';
             end
         end
         name{end+1} = 'subject';
@@ -756,7 +763,7 @@ else % No csv file supplied
     if length(subject)>1 && ~strcmp(subject{1},subject{2}) %Add names to the csv file
         statFile.subject = subject';
     else
-        statFile.subject = MRSCont.files(:,1)';
+        statFile.subject = datasetFiles(1:MRSCont.nDatasets(1))';
     end
     name = statFile.Properties.VariableNames;
 end
