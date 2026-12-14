@@ -63,6 +63,8 @@ e.twix_HERMES = entry('twix/HERMES/jobTwix_HERMES_Example.m', false, 'parse', 'H
     {'mrs/<p>_acq-hermes_svs.dat', 'mrs/<p>_acq-hermes_mrsref.dat'});
 e.twix_HERCULES = entry('twix/HERCULES/jobTwix_HERCULES_Example.m', false, 'parse', 'HERCULES', 'Osprey_gLCM', ...
     {'mrs/<p>_acq-hercules_svs.dat', 'mrs/<p>_acq-hercules_mrsref.dat'});
+e.twix_HERCULES_withA = entry('twix/HERCULES/jobTwix_HERCULES_withA_Example.m', false, 'parse', 'HERCULES', 'Osprey_gLCM', ...
+    {'mrs/<p>_acq-hercules_svs.dat', 'mrs/<p>_acq-hercules_mrsref.dat'});
 
 names = fieldnames(e);
 for ii = 1:numel(names)
