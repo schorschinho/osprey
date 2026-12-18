@@ -26,6 +26,29 @@ function osp_QuantTabChangeFcn(src,~,gui)
 %%% 1. GET HANDLES %%%
     % User selected tab refreshs plot
     gui.quant.Selected.Model = src.Selection;
+    MRSCont = getappdata(gui.figure,'MRSCont');
+    if strcmp(MRSCont.opts.fit.method, 'Osprey_gLCM') && ~(isfield(MRSCont.flags,'isMRSI') && MRSCont.flags.isMRSI)
+        % Limits of the quantification result of the newly selected tab; keep
+        % the current position where it exists there, clamp it where it does not
+        qLim = osp_quantLimits(MRSCont, gui.quant.Names.Model{gui.quant.Selected.Model}, ...
+                               [gui.info.nXvoxels gui.info.nYvoxels gui.info.nZvoxels]);
+        gui.info.nXvoxels = qLim(1);
+        gui.info.nYvoxels = qLim(2);
+        gui.info.nZvoxels = qLim(3);
+        gui.controls.act_x = min(gui.controls.act_x, max(qLim(1), 1));
+        gui.controls.act_y = min(gui.controls.act_y, max(qLim(2), 1));
+        gui.controls.act_z = min(gui.controls.act_z, max(qLim(3), 1));
+        % Refresh the arrow buttons for the new limits (these handles point
+        % to the last tab's controls, see osp_iniFitWindow)
+        onOff = {'off','on'};
+        try
+            gui.controls.b_left_y.Enable  = onOff{(qLim(2) > 1) + 1};
+            gui.controls.b_right_y.Enable = onOff{(qLim(2) > 1) + 1};
+            gui.controls.b_left_z.Enable  = onOff{(qLim(3) > 1) + 1};
+            gui.controls.b_right_z.Enable = onOff{(qLim(3) > 1) + 1};
+        catch
+        end
+    end
 
 %%% 2. UPDATE GUI %%%    
     osp_updateQuantifyWindow(gui);

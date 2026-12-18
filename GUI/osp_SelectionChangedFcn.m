@@ -28,57 +28,15 @@ function osp_SelectionChangedFcn(src,~,gui)
 MRSCont = getappdata(gui.figure,'MRSCont');     
 % User selected tab refreshs plot
    OldValue = gui.controls.Tab;
-   switch OldValue
-       case 1 %Load tab
-            tab = gui.layout.rawTab.TabTitles{gui.load.Selected};
-            switch tab
-                case {'metabolites','MM'}
-                    gui.process.Selected = gui.load.Selected;
-                    gui.fit.Selected = gui.load.Selected;
-                case {'reference'}
-                    gui.process.Selected = find(strcmp(gui.layout.proTab.TabTitles,'ref'));
-                    gui.process.Selected = find(strcmp(gui.layout.fitTab.TabTitles,'ref'));
-                case {'water'}
-                    gui.process.Selected = find(strcmp(gui.layout.proTab.TabTitles,'w'));
-                    gui.process.Selected = find(strcmp(gui.layout.fitTab.TabTitles,'w'));
-                case {'MM reference'}   
-                    gui.process.Selected = find(strcmp(gui.layout.proTab.TabTitles,'mm_ref'));
-            end
-       case 2 %Process tab
-            tab = gui.layout.proTab.TabTitles{gui.process.Selected};
-            switch tab
-                case {'metab','mm'}
-                    gui.load.Selected = gui.load.Selected;
-                    gui.fit.Selected = gui.load.Selected;
-                case {'ref'}
-                    gui.load.Selected = find(strcmp(gui.layout.rawTab.TabTitles,'reference'));
-                    gui.process.Selected = find(strcmp(gui.layout.fitTab.TabTitles,'ref'));
-                case {'w'}
-                    gui.load.Selected = find(strcmp(gui.layout.rawTab.TabTitles,'water'));
-                    gui.process.Selected = find(strcmp(gui.layout.fitTab.TabTitles,'w'));
-                case {'mm_ref'}   
-                    gui.load.Selected = find(strcmp(gui.layout.rawTab.TabTitles,'MM reference'));
-            end
-            
-
-       case 3 %Fit Tab
-            tab = gui.layout.fitTab.TabTitles{gui.fit.Selected};
-            switch tab
-                case {'metab','mm'}
-                    gui.load.Selected = gui.load.Selected;
-                    gui.fit.Selected = gui.load.Selected;
-                case {'ref'}
-                    gui.load.Selected = find(strcmp(gui.layout.rawTab.TabTitles,'reference'));
-                    gui.process.Selected = find(strcmp(gui.layout.fitTab.TabTitles,'ref'));
-                case {'w'}
-                    gui.load.Selected = find(strcmp(gui.layout.rawTab.TabTitles,'water'));
-                    gui.process.Selected = find(strcmp(gui.layout.fitTab.TabTitles,'w'));
-            end
-
-       otherwise
-           idx = 1;
-           spec = 1;
+   % Remember where the user was on the tab that is being left
+   if OldValue == 3
+       osp_navMemory(gui, 'save', ['fit_' gui.fit.Names{gui.fit.Selected}]);
+   else
+       osp_navMemory(gui, 'save', ['tab' num2str(OldValue)]);
    end
+   % Open the same sub-tab (metab / mm / ref / mm_ref / w) on the other
+   % tabs; matched by name because the tabs are not ordered alike
+   osp_syncSubTabs(gui, OldValue);
 
    Exp = 1;
    SubSpec = 1;
@@ -108,7 +66,10 @@ MRSCont = getappdata(gui.figure,'MRSCont');
             else
                 gui.info.nYvoxels = MRSCont.nDatasets(2);
             end
-            gui.controls.act_y = SubSpec;
+            % Restore the last position on the Process tab (clamped to this sub-tab)
+            mem = osp_navMemory(gui, 'recall', 'tab2', [gui.info.nXvoxels gui.info.nYvoxels 1]);
+            gui.controls.act_x = mem(1);
+            gui.controls.act_y = mem(2);
             osp_updateProWindow(gui);
         case 3 %Fit tab
             gui.layout.ListBox.Enable = 'on';
@@ -131,19 +92,23 @@ MRSCont = getappdata(gui.figure,'MRSCont');
                     gui.controls.b_right_z.Enable = 'on';
                 end
             else
-                gui.info.nYvoxels = size(MRSCont.fit.results.metab,3);
-                gui.info.nZvoxels = size(MRSCont.fit.results.metab,1);
-                if size(MRSCont.fit.results.metab,3) > 1
+                % Limits depend on the selected fit sub-tab: ref/w/mm hold a
+                % single spectrum, metab one per sub-spectrum
+                gui.info.nYvoxels = size(MRSCont.fit.results.(gui.fit.Names{gui.fit.Selected}),3);
+                gui.info.nZvoxels = size(MRSCont.fit.results.(gui.fit.Names{gui.fit.Selected}),1);
+                if gui.info.nYvoxels > 1
                     gui.controls.b_left_y.Enable = 'on';
                     gui.controls.b_right_y.Enable = 'on';
                 end
-                if size(MRSCont.fit.results.metab,1) > 1
+                if gui.info.nZvoxels > 1
                     gui.controls.b_left_z.Enable = 'on';
                     gui.controls.b_right_z.Enable = 'on';
                 end
             end
-            gui.controls.act_y = 1;
-            gui.controls.act_z = 1;
+            % Restore the last position on this fit sub-tab (clamped to it)
+            mem = osp_navMemory(gui, 'recall', ['fit_' gui.fit.Names{gui.fit.Selected}], [1 gui.info.nYvoxels gui.info.nZvoxels]);
+            gui.controls.act_y = mem(2);
+            gui.controls.act_z = mem(3);
             gui.layout.fitTab.Visible = 'on';
             osp_updateFitWindow(gui);
         case 4 %Coreg Tab
@@ -169,19 +134,27 @@ MRSCont = getappdata(gui.figure,'MRSCont');
                     gui.controls.b_right_z.Enable = 'on';
                 end
             else
-                gui.info.nYvoxels = size(MRSCont.fit.results.metab,3);
-                gui.info.nZvoxels = size(MRSCont.fit.results.metab,1);
-                if size(MRSCont.fit.results.metab,3) > 1
+                % Limits from the quantification result that is displayed:
+                % quantify.names.(model){basis, spectrum, experiment, modelPick}
+                qLim = osp_quantLimits(MRSCont, gui.quant.Names.Model{gui.quant.Selected.Model}, ...
+                                       [1 size(MRSCont.fit.results.metab,3) size(MRSCont.fit.results.metab,1)]);
+                gui.info.nXvoxels = qLim(1);
+                gui.info.nYvoxels = qLim(2);
+                gui.info.nZvoxels = qLim(3);
+                if gui.info.nYvoxels > 1
                     gui.controls.b_left_y.Enable = 'on';
                     gui.controls.b_right_y.Enable = 'on';
                 end
-                if size(MRSCont.fit.results.metab,1) > 1
+                if gui.info.nZvoxels > 1
                     gui.controls.b_left_z.Enable = 'on';
                     gui.controls.b_right_z.Enable = 'on';
                 end
             end
-            gui.controls.act_y = 1;
-            gui.controls.act_z = 1;
+            % Restore the last position on the Quantify tab (clamped)
+            mem = osp_navMemory(gui, 'recall', 'tab5', [gui.info.nXvoxels gui.info.nYvoxels gui.info.nZvoxels]);
+            gui.controls.act_x = mem(1);
+            gui.controls.act_y = mem(2);
+            gui.controls.act_z = mem(3);
             osp_updateQuantifyWindow(gui);
        case 6 %Overview tab
             gui.layout.ListBox.Enable = 'off';

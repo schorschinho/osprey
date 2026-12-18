@@ -27,6 +27,8 @@ function osp_FitTabChangeFcn(src,~,gui)
     % User selected tab refreshs plot
     MRSCont = getappdata(gui.figure,'MRSCont');  
     
+    % Remember the position on the sub-tab that is being left
+    osp_navMemory(gui, 'save', ['fit_' gui.fit.Names{gui.fit.Selected}]);
     gui.fit.Selected = src.Selection;
     gui.info.nXvoxels = 1;
     gui.controls.act_x = 1;
@@ -41,8 +43,10 @@ function osp_FitTabChangeFcn(src,~,gui)
         gui.info.nYvoxels = size(MRSCont.fit.results.(gui.fit.Names{gui.fit.Selected}),3);
         gui.info.nZvoxels = size(MRSCont.fit.results.(gui.fit.Names{gui.fit.Selected}),1);
     end
-    gui.controls.act_y = 1;
-    gui.controls.act_z = 1;
+    % Restore the last position on this sub-tab (clamped to what it contains)
+    mem = osp_navMemory(gui, 'recall', ['fit_' gui.fit.Names{gui.fit.Selected}], [1 gui.info.nYvoxels gui.info.nZvoxels]);
+    gui.controls.act_y = mem(2);
+    gui.controls.act_z = mem(3);
     if ~strcmp(MRSCont.opts.fit.method, 'Osprey_gLCM')
         if size(MRSCont.fit.results.(gui.fit.Names{gui.fit.Selected}).fitParams,3) > 1
             gui.controls.b_left_y.Enable = 'on';
@@ -53,22 +57,24 @@ function osp_FitTabChangeFcn(src,~,gui)
             gui.controls.b_right_z.Enable = 'on';
         end
     else
-        if size(MRSCont.fit.results.metab,1) > 1
+        % y = sub-spectrum (dim 3), z = basis set (dim 1) of the result
+        % array of the selected sub-tab (ref/w/mm have a single spectrum)
+        if size(MRSCont.fit.results.(gui.fit.Names{gui.fit.Selected}),3) > 1
             gui.controls.b_left_y.Enable = 'on';
             gui.controls.b_right_y.Enable = 'on';
         end
-        if size(MRSCont.fit.results.metab,3) > 1
+        if size(MRSCont.fit.results.(gui.fit.Names{gui.fit.Selected}),1) > 1
             gui.controls.b_left_z.Enable = 'on';
             gui.controls.b_right_z.Enable = 'on';
         end
 
+        % The model-pick slider only makes sense if the selected result
+        % contains more than one model
         gui.controls.ModelPick.Value = 1;
-        if strcmp(gui.fit.Names{gui.fit.Selected}, 'ref') || strcmp(gui.fit.Names{gui.fit.Selected}, 'w')
-            gui.controls.ModelPick.Enable = "off";
-        elseif size(MRSCont.fit.results.(gui.fit.Style),5)>1
-            gui.controls.ModelPick.Enable = "off";
-        else
+        if size(MRSCont.fit.results.(gui.fit.Names{gui.fit.Selected}),5) > 1
             gui.controls.ModelPick.Enable = "on";
+        else
+            gui.controls.ModelPick.Enable = "off";
         end
         
         gui.controls.ModelStep = gui.layout.(gui.layout.fitTabhandles{gui.fit.Selected}).Children(1).Children(4);
