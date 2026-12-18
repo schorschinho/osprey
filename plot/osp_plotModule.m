@@ -385,11 +385,15 @@ switch Module
             set(proAlgn.Children(1), 'Units', 'normalized')
             set(proAlgn.Children(1), 'OuterPosition', [0,0,1,1])
 
-            outputFile      = [filename '_Voxel_' num2str(VoxelIndex) '_OspreyProcess_' which '_' MRSCont.processed.(which){kk}.names{SubSpec} '.pdf'];
+            outputFile      = [filename '_Voxel_' num2str(VoxelIndex) '_OspreyProcess_' which '_' MRSCont.processed.(which){kk}.names{Exp,SubSpec} '.pdf'];
 
 
      %%% --- 2c. OspreyFit --- %%%
     case 'OspreyFit'
+      if strcmp(MRSCont.opts.fit.method, 'Osprey_gLCM')
+        % Osprey_gLCM results are FitObjects, not fitParams structs
+        [outputFolder, outputFile] = localFitGLCM(MRSCont, kk, Index, which, input_figure, Info, colormapfig, font, Seq);
+      else
         basis = Index(1);
         subspectrum = Index(2);
         % For this visualization, we will have to make a few
@@ -762,6 +766,7 @@ switch Module
         set(Plot.Children(2), 'Units', 'normalized');
         set(Plot.Children(2), 'OuterPosition', [0.17,0.02,0.75,0.98])
         outputFile      = [filename '_OspreyFit_' which '_' subSpecName '_basis_' num2str(basis) '.pdf'];
+      end
 
 
     case {'OspreyCoreg','OspreySeg'} %Coreg/Seg
@@ -969,4 +974,147 @@ for ff = 1 : length(h)
         close(h(ff))
     end
 end
+end
+
+function [outputFolder, outputFile] = localFitGLCM(MRSCont, kk, Index, which, input_figure, Info, colormapfig, font, Seq)
+%% Fit figure for Osprey_gLCM (FitObject results)
+% Index = [basis spectrum experiment modelPick]; ref/w/mm results are {1,kk}.
+% Mirrors the amplitude/CRLB panel of GUI/osp_updateFitWindow and always
+% shows the final model step in the 'Stack' plot.
+Index(end+1:4) = 1;
+basis = Index(1); spec = Index(2); ee = Index(3); mp = Index(4);
+res = MRSCont.fit.results.(which);
+isMetab = strcmp(which, 'metab');
+
+if isMetab
+    obj0 = res{basis, kk, spec, min(ee, size(res,4)), mp};
+else
+    obj0 = res{1, kk};
+end
+step = numel(obj0.Model);                       % final model step
+
+if isMetab && isfield(obj0.Options{1,step}, 'paraIndirect')
+    % joint model along the indirect dimension: one fit, ee selects the column
+    dispExp = ee;
+    obj = res{basis, kk, spec, 1, mp};
+    if strcmp(obj.Options{1}.parametrizations.metAmpl.type, 'dynamic')
+        crlbObj = obj;
+    else
+        crlbObj = res{basis, kk, spec, min(ee, size(res,4)), mp};
+    end
+else
+    dispExp = 1;
+    obj = obj0;
+    crlbObj = obj0;
+end
+
+% Amplitudes, CRLBs and names
+M = obj.Model{step};
+if isfield(M, 'Combined')
+    if ~isfield(M.parsOut, 'metAmplReparametrization')
+        RawAmpl = M.Combined.parsOut.metAmpl .* obj.scale;
+    else
+        nDecay = length(M.parsOut.metAmplReparametrization.DecayAmpl);
+        RawAmpl = [M.parsOut.metAmplReparametrization.DecayAmpl ...
+                   M.Combined.parsOut.metAmpl(nDecay*2+1:end)] .* obj.scale;
+    end
+else
+    if ~isfield(M.parsOut, 'metAmplReparametrization')
+        RawAmpl = M.parsOut.metAmpl .* obj.scale;
+    else
+        RawAmpl = M.parsOut.metAmplReparametrization.DecayAmpl .* obj.scale;
+    end
+end
+T_CRLB  = crlbObj.Model{step}.CRLB;
+names   = T_CRLB.Properties.VariableNames;
+CRLB    = obj.Model{step}.CRLB{1,:};
+RawAmpl = RawAmpl(:)';
+
+% Water scaling if a reference/water fit is available (as in the GUI)
+isWater = strcmp(which, 'ref') || strcmp(which, 'w');
+panelTitle = 'Raw Amplitudes';
+if ~isWater && (MRSCont.flags.hasRef || MRSCont.flags.hasWater)
+    if MRSCont.flags.hasRef
+        wObj = MRSCont.fit.results.ref{1,kk};
+    else
+        wObj = MRSCont.fit.results.w{1,kk};
+    end
+    P = wObj.Model{1,1}.parsOut;
+    if ~isfield(P, 'metAmplReparametrization')
+        wAmpl = sum(P.metAmpl(1,:));
+    else
+        wAmpl = sum(P.metAmplReparametrization.DecayAmpl);
+    end
+    RawAmpl = RawAmpl ./ (wAmpl .* obj.scale);
+    panelTitle = 'Raw Water Ratio';
+end
+
+if isWater
+    NameText    = 'Water: ';
+    RawAmplText = num2str(RawAmpl, '%1.2e');
+    CRLBText    = '';
+else
+    NameText    = 'Name\n';
+    RawAmplText = 'Ampl\n';
+    CRLBText    = 'CRLB\n';
+    for m = 1 : length(RawAmpl)
+        NameText    = [NameText, [names{m} ' \n']];
+        RawAmplText = [RawAmplText, [num2str(RawAmpl(m),'%1.2e') '\n']];
+        if isinf(CRLB(m))
+            CRLBText = [CRLBText, [num2str(round(CRLB(m),1), '%1.3g') '\n']];
+        elseif CRLB(m) > 999
+            CRLBText = [CRLBText, [num2str(Inf, '%1.3g') '\n']];
+        else
+            CRLBText = [CRLBText, [num2str(round(CRLB(m),1), '%1.3g') '%%\n']];
+        end
+    end
+end
+
+% Info panel text
+specName = obj.Data.spec_name;
+if iscell(specName), specName = specName{1}; end
+switch which
+    case 'ref', dataType = 'Reference';
+    case 'w',   dataType = 'Water';
+    case 'mm',  dataType = 'MM';
+    otherwise,  dataType = 'Metabolite';
+end
+StatText = [dataType ' Data -> Sequence: ' Seq '; Fitting algorithm: ' MRSCont.opts.fit.method ...
+            '; Selected subspecs: ' specName];
+if isMetab && isfield(MRSCont.opts.fit, 'ModelProcedure') && size(MRSCont.opts.fit.ModelProcedure.metab,1) >= mp ...
+        && size(MRSCont.opts.fit.ModelProcedure.metab,2) >= spec
+    [~, Fname] = fileparts(MRSCont.opts.fit.ModelProcedure.metab{mp,spec});
+    StatText = [StatText '; Model JSON: ' Fname];
+end
+uicontrol('Parent', Info, 'style', 'text', 'FontSize', 12, 'FontName', font, ...
+    'HorizontalAlignment', 'left', 'String', sprintf(StatText), ...
+    'BackgroundColor', colormapfig.Background, 'ForegroundColor', colormapfig.Foreground);
+
+% Layout: amplitude panel (left), fit plot (right)
+Plot = uix.HBox('Parent', input_figure, 'Padding', 5, 'BackgroundColor', colormapfig.Background);
+set(input_figure, 'Heights', [-0.12 -0.88]);
+Results = uix.Panel('Parent', Plot, 'Title', panelTitle, 'FontName', font, ...
+    'HighlightColor', colormapfig.Foreground, 'BackgroundColor', colormapfig.Background, ...
+    'ForegroundColor', colormapfig.Foreground, 'ShadowColor', colormapfig.Foreground);
+FitText = uix.HBox('Parent', Results, 'Padding', 5, 'BackgroundColor', colormapfig.Background);
+strs = {NameText, RawAmplText, CRLBText};
+for s = 1 : 3
+    if s == 3 && isempty(CRLBText), continue, end
+    uicontrol('Parent', FitText, 'style', 'text', 'FontSize', 9, 'FontName', font, ...
+        'HorizontalAlignment', 'left', 'String', sprintf(strs{s}), ...
+        'BackgroundColor', colormapfig.Background, 'ForegroundColor', colormapfig.Foreground);
+end
+
+% Stack plot of the final step
+% (painters figure so the axes can be moved into the painters PDF figure)
+fitFig = figure('Visible', 'off', 'Renderer', 'painters');
+obj.plotFit1DStack(0, step, dispExp);
+ax = findobj(fitFig, 'Type', 'axes');
+drawnow;   % canvases must exist before axes can be moved into the uix layout
+set(ax, 'Parent', Plot);
+close(fitFig);
+set(Plot, 'Widths', [-0.2 -0.8]);
+
+outputFolder = fullfile(MRSCont.outputFolder, 'Figures', 'OspreyFit');
+outputFile   = osp_fitPDFName(MRSCont, which, basis, kk, spec, ee, mp);
 end

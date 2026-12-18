@@ -1,10 +1,10 @@
 function osp_plotAllPDF(MRSCont, Module)
-%% osp_plotModule
-%   Callback function on print figure button click.
+%% osp_plotAllPDF
+%   Writes the PDF figures of a module for all datasets (via osp_plotModule).
 %
 %
 %   USAGE:
-%       osp_plotModule(MRSCont, Module)
+%       osp_plotAllPDF(MRSCont, Module)
 %
 %   INPUT:     MRSCont  = Osprey data container.
 %              Module       = String for the Module     
@@ -70,7 +70,31 @@ if  ~MRSCont.flags.isPRIAM && ~MRSCont.flags.isMRSI
                 
             for kk = 1 : MRSCont.nDatasets(1)
                 for mm = 1 : length(Names)
-                    if isfield(MRSCont.fit.results,Names{mm})
+                    if ~isfield(MRSCont.fit.results,Names{mm})
+                        continue
+                    end
+                    if strcmp(MRSCont.opts.fit.method, 'Osprey_gLCM')
+                        % gLCM results are FitObject cells {basis,dataset,spectrum,experiment,modelPick}
+                        % (mm/ref/w: {1,dataset}); there is no fitParams field.
+                        res = MRSCont.fit.results.(Names{mm});
+                        if strcmp(Names{mm}, 'metab')
+                            for ss = 1 : size(res,3)
+                                nExp = size(res,4);
+                                if nExp == 1 && isfield(res{1,kk,ss,1,1}.Options{1,end}, 'paraIndirect')
+                                    nExp = size(res{1,kk,ss,1,1}.Data.fids, 2); % joint fit: one plot per displayed column
+                                end
+                                for bb = 1 : size(res,1)
+                                    for ee = 1 : nExp
+                                        for mp = 1 : size(res,5)
+                                            osp_plotModule(MRSCont, 'OspreyFit', kk, [bb ss ee mp], Names{mm});
+                                        end
+                                    end
+                                end
+                            end
+                        else
+                            osp_plotModule(MRSCont, 'OspreyFit', kk, [1 1 1 1], Names{mm});
+                        end
+                    else
                         for bb = 1 : size(MRSCont.fit.results.(Names{mm}).fitParams,1)
                             for ss = 1 : size(MRSCont.fit.results.(Names{mm}).fitParams,3)
                                 osp_plotModule(MRSCont, 'OspreyFit', kk,[bb ss], Names{mm});
