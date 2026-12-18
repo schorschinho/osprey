@@ -344,7 +344,7 @@ function osp_onPrint( ~, ~ ,gui)
             set(proAlgn.Children(1), 'Units', 'normalized')
             set(proAlgn.Children(1), 'OuterPosition', [0,0,1,1])
 
-            outputFile      = [filename '_Voxel_' num2str(VoxelIndex) '_OspreyProcess_' Selection '_' MRSCont.processed.(Selection){gui.controls.Selected}.names{SubSpec} '.pdf'];
+            outputFile      = [filename '_Voxel_' num2str(VoxelIndex) '_OspreyProcess_' Selection '_' MRSCont.processed.(Selection){gui.controls.Selected}.names{Exp,SubSpec} '.pdf'];
         case 3 %Fit
              outputFolder    = fullfile(MRSCont.outputFolder,'Figures','OspreyFit');
             % For this visualization, we will have to make a few
@@ -401,18 +401,19 @@ function osp_onPrint( ~, ~ ,gui)
                     resultsFontSize = 11;
                 case 'Osprey_gLCM'
                     % Number of metabolites and lipid/MM basis functions
-                    ModelStep = gui.controls.ModelStep.Value;
-                    if (isfield(MRSCont.fit.results.(gui.fit.Style){basis,1,subspectrum,1}.Options{1,ModelStep},'paraIndirect'))
-                        if ~strcmp(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,1}.Options{1}.parametrizations.metAmpl.type,'dynamic')
-                            T_CRLB = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.CRLB;
+                    % Indices clamped to the displayed result (see osp_fitIndices)
+                    [basis, subspectrum, experiment, ModelPick, ModelStep] = osp_fitIndices(gui, MRSCont);
+                    if (isfield(MRSCont.fit.results.(gui.fit.Style){basis,1,subspectrum,1,ModelPick}.Options{1,ModelStep},'paraIndirect'))
+                        if ~strcmp(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,1,ModelPick}.Options{1}.parametrizations.metAmpl.type,'dynamic')
+                            T_CRLB = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.CRLB;
                         else
-                            T_CRLB = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,1}.Model{gui.controls.ModelStep.Value}.CRLB;
+                            T_CRLB = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,1,ModelPick}.Model{ModelStep}.CRLB;
                         end
                         basisSetNames =T_CRLB.Properties.VariableNames;
                         DisplayExperiment = experiment;
                         experiment = 1;
                     else
-                        T_CRLB = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{ModelStep}.CRLB;
+                        T_CRLB = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.CRLB;
                         basisSetNames =T_CRLB.Properties.VariableNames;
                         DisplayExperiment = 1;
                     end
@@ -421,12 +422,8 @@ function osp_onPrint( ~, ~ ,gui)
                      % Larger fonts for the results
                     resultsFontSize = 9;
                     scale = MRSCont.fit.results.(gui.fit.Style){1,gui.controls.Selected}.scale;
-                    subSpecName = MRSCont.fit.results.(gui.fit.Style){1,1}.Data.spec_name;
-            end
-            try
-                [~,filename,~]  = fileparts(MRSCont.files{gui.controls.Selected,subspectrum});
-            catch
-                [~,filename,~]  = fileparts(MRSCont.files{gui.controls.Selected});
+                    % The PDF name is built by osp_fitPDFName from the
+                    % result that is displayed (see end of this tab)
             end
             Selection = gui.fit.Names{gui.fit.Selected};
             Plot = uix.HBox('Parent', input_figure, 'Padding', 5,'BackgroundColor',gui.colormap.Background);
@@ -444,22 +441,22 @@ function osp_onPrint( ~, ~ ,gui)
                     case 'Osprey'
                         RawAmpl = MRSCont.fit.results.(gui.fit.Style).fitParams{basis,gui.controls.Selected,subspectrum}.ampl .* MRSCont.fit.scale{gui.controls.Selected};
                     case 'Osprey_gLCM'
-                        if isfield(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value},'Combined')
-                            if ~isfield(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.parsOut,'metAmplReparametrization')
-                                RawAmpl = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.Combined.parsOut.metAmpl .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.scale;
+                        if isfield(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep},'Combined')
+                            if ~isfield(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.parsOut,'metAmplReparametrization')
+                                RawAmpl = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.Combined.parsOut.metAmpl .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.scale;
                             else
-                                RawAmpl = [MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.parsOut.metAmplReparametrization.DecayAmpl ...
-                                            MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.Combined.parsOut.metAmpl(length(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.parsOut.metAmplReparametrization.DecayAmpl)*2+1:end)]...
-                                            .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.scale;
+                                RawAmpl = [MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.parsOut.metAmplReparametrization.DecayAmpl ...
+                                            MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.Combined.parsOut.metAmpl(length(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.parsOut.metAmplReparametrization.DecayAmpl)*2+1:end)]...
+                                            .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.scale;
                             end
                         else
-                            if ~isfield(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.parsOut,'metAmplReparametrization')
-                                RawAmpl = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.parsOut.metAmpl .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.scale;
+                            if ~isfield(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.parsOut,'metAmplReparametrization')
+                                RawAmpl = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.parsOut.metAmpl .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.scale;
                             else
-                                RawAmpl = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{gui.controls.ModelStep.Value}.parsOut.metAmplReparametrization.DecayAmpl .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.scale;
+                                RawAmpl = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.parsOut.metAmplReparametrization.DecayAmpl .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.scale;
                             end
                         end
-                        CRLB    = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Model{ModelStep}.CRLB{1,:};
+                        CRLB    = MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model{ModelStep}.CRLB{1,:};
                     end
             else %Is concatenated and not water/reference
                 gui.fit.Style = 'conc';
@@ -506,6 +503,7 @@ function osp_onPrint( ~, ~ ,gui)
                     else %Water/reference fit but this should never happen in this loop
                        NameText = ['Water: ' ];
                        RawAmplText = [num2str(RawAmpl,'%1.2e')];
+                       CRLBText    = '';
                     end
                     set(Results, 'Title', ['Raw Amplitudes']);
                     FitText = uix.HBox('Parent', Results, 'Padding', 5,'BackgroundColor',gui.colormap.Background);
@@ -539,16 +537,10 @@ function osp_onPrint( ~, ~ ,gui)
                                         end
                                     else
                                         if ~isfield(MRSCont.fit.results.w{1,gui.controls.Selected}.Model{1, 1}.parsOut,'metAmplReparametrization')
-                                            RawAmpl = RawAmpl ./ (sum(MRSCont.fit.results.w{1,gui.controls.Selected}.Model{1, 1}.parsOut.metAmpl(DisplayExperiment,:)) .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.scale);
+                                            RawAmpl = RawAmpl ./ (sum(MRSCont.fit.results.w{1,gui.controls.Selected}.Model{1, 1}.parsOut.metAmpl(DisplayExperiment,:)) .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.scale);
                                         else
-                                            RawAmpl = RawAmpl ./ (sum(MRSCont.fit.results.w{1,gui.controls.Selected}.Model{1, 1}.parsOut.metAmplReparametrization.DecayAmpl) .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.scale);
+                                            RawAmpl = RawAmpl ./ (sum(MRSCont.fit.results.w{1,gui.controls.Selected}.Model{1, 1}.parsOut.metAmplReparametrization.DecayAmpl) .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.scale);
                                         end
-                                    end
-
-                                    if MRSCont.flags.hasRef %Calculate Raw Water Scaled amplitudes
-                                        RawAmpl = RawAmpl ./ (sum(MRSCont.fit.results.ref{1,gui.controls.Selected}.Model{1, 1}.parsOut.metAmpl(DisplayExperiment,:)) .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.scale);
-                                    else
-                                        RawAmpl = RawAmpl ./ (sum(MRSCont.fit.results.w{1,gui.controls.Selected}.Model{1, 1}.parsOut.metAmpl(DisplayExperiment,:)) .* MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.scale);
                                     end
                             end
                             NameText = [''];
@@ -584,6 +576,8 @@ function osp_onPrint( ~, ~ ,gui)
                             end
                     else %Water/reference fit
                        NameText = ['Water: \t'];
+                       RawAmplText = [num2str(RawAmpl,'%1.2e')];
+                       CRLBText    = '';
                        set(Results, 'Title', ['Raw Amplitudes']);
                         FitText = uix.HBox('Parent', Results, 'Padding', 5,'BackgroundColor',gui.colormap.Background);
                         FitTextNames  = uicontrol('Parent',FitText,'style','text',...
@@ -698,21 +692,23 @@ function osp_onPrint( ~, ~ ,gui)
                     temp = osp_plotFit(MRSCont, gui.controls.Selected,gui.fit.Style,[gui.controls.act_x gui.controls.act_y],Selection); %Create figure
                 end
             else
+                % Painters figure so that the axes can be moved into the
+                % (painters) print figure; it is also the handle we take the axes from.
+                temp = figure('Visible', 'off', 'Renderer', 'painters');
                 switch gui.overview.Selected.ModelPlot
                     case 1
-                        MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.plotFit1D(1,ModelStep,DisplayExperiment);
+                        MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.plotFit1D(0,ModelStep,DisplayExperiment);
                     case 2
-                        MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.plotFit1DStack(1,ModelStep,DisplayExperiment);
+                        MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.plotFit1DStack(0,ModelStep,DisplayExperiment);
                     case 3
-                        if size(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.Data.fids) > 1
-                            MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.plotFit3D(1,ModelStep);
+                        if size(MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Data.fids) > 1
+                            MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.plotFit3D(0,ModelStep);
                         else
-                            MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment}.plotFit1D(1,ModelStep,DisplayExperiment);
+                            MRSCont.fit.results.(gui.fit.Style){basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.plotFit1D(0,ModelStep,DisplayExperiment);
                         end
                 end
             end
 
-            temp = figure( 'Visible', 'off' );
             if ~(isfield(MRSCont.flags,'isPRIAM') || isfield(MRSCont.flags,'isMRSI')) || ~(MRSCont.flags.isPRIAM || MRSCont.flags.isMRSI)
                 VoxelIndex = 1;
             elseif isfield(MRSCont.flags,'isPRIAM')  && MRSCont.flags.isPRIAM
@@ -722,15 +718,36 @@ function osp_onPrint( ~, ~ ,gui)
             end
 
                 drawnow
-                ViewAxes = gca();
+                % Take the axes of the figure that was just plotted
+                % (not gca, which could belong to a different figure)
+                ViewAxes = findobj(temp, 'Type', 'axes');
+                ViewAxes = ViewAxes(1);
                 set(ViewAxes, 'Parent', Plot );
-                close(gcf);
-            set(Plot.Children(2), 'YColor', gui.colormap.Background) % Update YColor
-            set(Plot.Children(2), 'ZColor', gui.colormap.Background) % Update ZColor
+                close(temp);
+            set(ViewAxes, 'YColor', gui.colormap.Background) % Update YColor
+            set(ViewAxes, 'ZColor', gui.colormap.Background) % Update ZColor
             set(Plot,'Widths', [-0.2 -0.8]);
-            set(Plot.Children(2), 'Units', 'normalized');
-            set(Plot.Children(2), 'OuterPosition', [0.075,0.02,0.95,1])
-            outputFile      = [filename '_Voxel_' num2str(VoxelIndex) '_OspreyFit_' gui.fit.Style '_' subSpecName '_basis_' num2str(gui.controls.act_z) '.pdf'];
+            set(ViewAxes, 'Units', 'normalized');
+            set(ViewAxes, 'OuterPosition', [0.075,0.02,0.95,1])
+            if strcmp(MRSCont.opts.fit.method,'Osprey_gLCM')
+                % Name from the result that is displayed (spectrum, model pick, experiment, step)
+                if exist('DisplayExperiment','var') && DisplayExperiment > 1
+                    nameExp = DisplayExperiment;
+                else
+                    nameExp = experiment;
+                end
+                outputFile = osp_fitPDFName(MRSCont, gui.fit.Style, basis, gui.controls.Selected, subspectrum, nameExp, ModelPick);
+                if strcmp(gui.fit.Style,'metab') && ModelStep < numel(MRSCont.fit.results.metab{basis,gui.controls.Selected,subspectrum,experiment,ModelPick}.Model)
+                    outputFile = osp_fitPDFName(MRSCont, gui.fit.Style, basis, gui.controls.Selected, subspectrum, nameExp, ModelPick, ModelStep);
+                end
+            else
+                try
+                    [~,filename,~]  = fileparts(MRSCont.files{gui.controls.Selected,subspectrum});
+                catch
+                    [~,filename,~]  = fileparts(MRSCont.files{gui.controls.Selected});
+                end
+                outputFile      = [filename '_Voxel_' num2str(VoxelIndex) '_OspreyFit_' gui.fit.Style '_' subSpecName '_basis_' num2str(gui.controls.act_z) '.pdf'];
+            end
         case 4 %Coreg/Seg
             outputFolder    = fullfile(MRSCont.outputFolder,'Figures','OspreyCoregSeg');
             [~,filename,~]  = fileparts(MRSCont.files{gui.controls.Selected});
