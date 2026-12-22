@@ -369,8 +369,8 @@ for kk = 1:MRSCont.nDatasets(1)
         % For now, this is done for GABA only; however, the principle
         % could be extended to other metabolites, as long as we have some
         % form of prior knowledge about their concentrations in GM and WM.
-        fGM = MRSCont.seg.tissue.fGM;
-        fWM = MRSCont.seg.tissue.fWM;
+        fGM = MRSCont.seg.tissue.fGM(kk,:);
+        fWM = MRSCont.seg.tissue.fWM(kk,:);
 
         % We don't want to remove excluded subjects from the alpah
         % correction.
